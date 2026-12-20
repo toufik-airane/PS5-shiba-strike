@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/title.png" alt="Shiba Strike title screen: Lyra and her fighter over the harbor at sunset" width="640">
+  <img src="docs/screenshots/title.png" alt="Shiba Strike title screen: Viku and the squadron’s fighter over the harbor at sunset" width="640">
 </p>
 
 <p align="center">
@@ -15,7 +15,11 @@
   <a href="#play-on-desktop">Play on desktop</a>
 </p>
 
-**Shiba Strike** puts you in the cockpit of Squadron 07’s lead fighter. Fly as **Lyra**, a pilot inspired by a real Shiba Inu, with **Kiko** scouting ahead and **Yuki** on navigation.
+In **Shiba Strike**, you fly as **Viku**, Squadron 07’s flight lead, inspired by a real Shiba Inu. **Lyra** scouts ahead and warns you when a fortress is closing in. **Luna** navigates and guides you to the next zone.
+
+<p align="center">
+  <img src="docs/squadron.png" alt="Squadron 07: Viku in a red scarf, Lyra with flight goggles and Luna with a crescent-moon bow" width="804">
+</p>
 
 Fight through **six zones**. Chase fighters across Azure Bay and the Amber Sea, weave through ice floes in Glacier Strait, then cross the night canals of Neon Delta and the lava rivers of Rift Caldera on your way to High Orbit.
 
@@ -26,7 +30,7 @@ Each zone ends with a flying fortress. Break both wing cannons to expose the rea
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/azure-bay.png"><img src="docs/screenshots/azure-bay.png" alt="Lyra opening fire over the islands and docks of Azure Bay"></a><br>
+      <a href="docs/screenshots/azure-bay.png"><img src="docs/screenshots/azure-bay.png" alt="Viku opening fire over the islands and docks of Azure Bay"></a><br>
       <strong>Azure Bay</strong> · First contact
     </td>
     <td width="50%" align="center">
@@ -36,8 +40,8 @@ Each zone ends with a flying fortress. Break both wing cannons to expose the rea
   </tr>
   <tr>
     <td align="center">
-      <a href="docs/screenshots/amber-sea.png"><img src="docs/screenshots/amber-sea.png" alt="Kiko calling in a warning about Colossus over the orange desert of the Amber Sea"></a><br>
-      <strong>Amber Sea</strong> · Kiko on the radio
+      <a href="docs/screenshots/amber-sea.png"><img src="docs/screenshots/amber-sea.png" alt="Lyra calling in a warning about Colossus over the orange desert of the Amber Sea"></a><br>
+      <strong>Amber Sea</strong> · Lyra on the radio
     </td>
     <td align="center">
       <a href="docs/screenshots/glacier-strait.png"><img src="docs/screenshots/glacier-strait.png" alt="A dogfight over the blue ice of Glacier Strait"></a><br>
@@ -56,7 +60,7 @@ Each zone ends with a flying fortress. Break both wing cannons to expose the rea
   </tr>
   <tr>
     <td align="center">
-      <a href="docs/screenshots/rift-caldera.png"><img src="docs/screenshots/rift-caldera.png" alt="Lyra above the lava rivers of Rift Caldera"></a><br>
+      <a href="docs/screenshots/rift-caldera.png"><img src="docs/screenshots/rift-caldera.png" alt="Viku above the lava rivers of Rift Caldera"></a><br>
       <strong>Rift Caldera</strong> · Into the fire
     </td>
     <td align="center">

@@ -17,7 +17,7 @@ static const struct {
     const char *zone, *target, *launch, *warning, *clear;
 } mission[STAGES] = {
     [AZURE_BAY] = {"AZURE BAY", "MANTA", "STAY ON MY WING!",
-                   "TAKE OUT BOTH CANNONS!", "NICE FLYING, LYRA!"},
+                   "TAKE OUT BOTH CANNONS!", "NICE FLYING, VIKU!"},
     [AMBER_SEA] = {"AMBER SEA", "COLOSSUS", "LOW AND FAST. FOLLOW ME!",
                    "SLIP THROUGH THE GAPS!", "ICE ON THE HORIZON!"},
     [GLACIER_STRAIT] = {"GLACIER STRAIT", "BOREAL", "KEEP THE ICEBREAKERS SAFE!",
@@ -65,12 +65,12 @@ static void stamp(const Print *img, int x, int y)
 }
 
 /* Rows and columns of the crew portrait sheet. */
-typedef enum { LYRA, KIKO, YUKI, CREW_COUNT } Aviator;
+typedef enum { VIKU, LYRA, LUNA, CREW_COUNT } Aviator;
 typedef enum { READY, TALK, BLINK, CELEBRATE, POSE_COUNT } Pose;
 static const struct { const char *name, *role; Ink color; } squad[CREW_COUNT] = {
-    [LYRA] = {"LYRA", "FLIGHT LEAD", CYAN},
-    [KIKO] = {"KIKO", "SCOUT", ORANGE},
-    [YUKI] = {"YUKI", "NAVIGATOR", GOLD}
+    [VIKU] = {"VIKU", "FLIGHT LEAD", CYAN},
+    [LYRA] = {"LYRA", "SCOUT", ORANGE},
+    [LUNA] = {"LUNA", "NAVIGATOR", GOLD}
 };
 
 static void portrait(int x, int y, Aviator who, Pose pose)
@@ -98,14 +98,24 @@ static void poster(unsigned t)
         sparkle(x, y, 2, WHITE);
     }
     /* The cel dissolves into the city lights below the pilot's shoulders. */
-    for (int y = 0; y < pilot.h - 5; ++y) {
-        const uint8_t *row = &pilot.pixels[(y + 5) * pilot.w];
-        for (int x = 371; x < WIDTH; ++x) {
-            unsigned index = row[x - 371];
+    enum { PILOT_X = 371, CROP_TOP = 5 };
+    for (int y = 0; y < pilot.h - CROP_TOP; ++y) {
+        const uint8_t *row = &pilot.pixels[(y + CROP_TOP) * pilot.w];
+        for (int x = PILOT_X; x < WIDTH; ++x) {
+            unsigned index = row[x - PILOT_X];
             if (!index) continue;
             Ink c = pilot.colors[index];
             canvas[y][x] = y < 250 ? c : tint(c, canvas[y][x], (y - 250) * 5);
         }
+    }
+    /* Alternate a wink and a quick blink, behind the passing fighter. */
+    unsigned beat = t % 240;
+    bool wink = (t / 240) % 2 == 0;
+    if (beat >= 120 && beat < (wink ? 150u : 127u)) {
+        int w = expressions.w / 2;
+        stamp_region(&expressions, PILOT_X + 24, 94 - CROP_TOP,
+                     wink ? w : 0, 0, w, expressions.h);
+        if (wink) sparkle(PILOT_X + 17, 103, 8 - magnitude((int)beat - 135) / 2, GOLD);
     }
     int drift = wave(t / 3) / 6;
     int fx = 201 + drift, fy = 166 + wave(t / 2) / 7;
@@ -603,14 +613,14 @@ static void transmission(const Game *g)
 {
     int stage = g->stage;
     if (g->phase == APPROACH) {
-        radio_call(LYRA, g->age, mission[stage].zone, mission[stage].launch);
+        radio_call(VIKU, g->age, mission[stage].zone, mission[stage].launch);
     } else if (g->phase == WARNING) {
         char alert[32];
         snprintf(alert, sizeof(alert), "%s INBOUND", mission[stage].target);
-        radio_call(KIKO, g->age, alert, mission[stage].warning);
+        radio_call(LYRA, g->age, alert, mission[stage].warning);
     } else if (g->phase == CLEAR && g->age > 55) {
         const char *heading = stage == STAGES - 1 ? "MISSION COMPLETE" : "ZONE CLEAR";
-        radio_call(YUKI, g->age - 56, heading, mission[stage].clear);
+        radio_call(LUNA, g->age - 56, heading, mission[stage].clear);
     }
 }
 
@@ -672,10 +682,8 @@ static void flight(const App *a)
 
 static void reunion(void)
 {
-    static const Aviator formation[] = {KIKO, LYRA, YUKI};
-    for (int i = 0; i < CREW_COUNT; ++i) {
-        Aviator who = formation[i];
-        int x = 138 + i * 126;
+    for (Aviator who = VIKU; who < CREW_COUNT; ++who) {
+        int x = 138 + who * 126;
         Ink c = squad[who].color;
         rect(x, 63, 112, 104, tint(NAVY, c, 48));
         portrait(x, 63, who, CELEBRATE);

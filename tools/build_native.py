@@ -25,7 +25,8 @@ SOURCE_FILES = (
     'LICENSE', 'THIRD_PARTY_NOTICES.md', '.gitignore', *NATIVE_SOURCES,
     *PRESENTATION, 'tools/build_native.py', 'desktop.c', 'Makefile', 'tests/game_test.c',
     'tests/app_test.c', 'tests/sound_test.c', 'tools/pack_art.py',
-    'assets/pilot.png', 'assets/crew.png', 'assets/falcon.png', 'assets/logo.png', 'assets/sky.png',
+    'assets/pilot.png', 'assets/expressions.png', 'assets/crew.png',
+    'assets/falcon.png', 'assets/logo.png', 'assets/sky.png',
 )
 
 
