@@ -19,6 +19,7 @@ static struct { SDL_Keycode key; uint32_t button; bool down; } keys[] = {
     { SDLK_RETURN, BTN_CROSS, false }, { SDLK_SPACE, BTN_CROSS, false },
     { SDLK_KP_ENTER, BTN_CROSS, false }, { SDLK_ESCAPE, BTN_CIRCLE, false },
     { SDLK_p, BTN_MENU, false }, { SDLK_b, BTN_SQUARE, false },
+    { SDLK_v, BTN_TRIANGLE, false },
     { SDLK_LSHIFT, BTN_L1, false }, { SDLK_RSHIFT, BTN_L1, false }
 };
 
@@ -30,6 +31,7 @@ static const uint32_t pad_buttons[SDL_CONTROLLER_BUTTON_MAX] = {
     [SDL_CONTROLLER_BUTTON_A] = BTN_CROSS,
     [SDL_CONTROLLER_BUTTON_B] = BTN_CIRCLE,
     [SDL_CONTROLLER_BUTTON_X] = BTN_SQUARE,
+    [SDL_CONTROLLER_BUTTON_Y] = BTN_TRIANGLE,
     [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = BTN_L1,
     [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = BTN_R1,
     [SDL_CONTROLLER_BUTTON_START] = BTN_MENU

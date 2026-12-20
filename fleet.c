@@ -8,7 +8,8 @@ static const Ink paint[128] = {
     ['G'] = GOLD, ['O'] = ORANGE, ['R'] = RED, ['r'] = 0xb81d42, ['m'] = 0x601c3e,
     ['C'] = CYAN, ['B'] = 0x1487df, ['P'] = PINK, ['L'] = LILAC,
     ['V'] = 0x9752c9, ['v'] = 0x4d2c8c, ['h'] = 0x98432a, ['H'] = 0xe99422,
-    ['Y'] = MINT, ['T'] = 0x22bf8c, ['t'] = 0x106361
+    ['Y'] = MINT, ['T'] = 0x22bf8c, ['t'] = 0x106361,
+    ['A'] = 0x46caff, ['a'] = 0x2e50b6, ['S'] = 0x472337
 };
 
 static const char *const fighter[] = {
@@ -209,6 +210,66 @@ static const char *const interceptor[] = {
     "          #"
 };
 
+static const char *const prism[] = {
+    "    ###      #",
+    "   #=W=#    #C#",
+    "   #-+-#    #A#",
+    "  ##---##  #WAa#",
+    "##CaBAaaC# #=AB#",
+    "WAaaaBCCAA##CAa#",
+    "Aaa==a-+--#WCAa##",
+    "B=WCa#GOG#a=ABaa#",
+    "=WCAB#ORr#WBaa=C# #",
+    "WCAa-a###aAa=WCAB#C#",
+    "CAa-==BAaa-WCAAaB#A#",
+    "Ba-#AC=W=a=CAaaB-=B#",
+    "--a+=CB=AaAAa--+aCA#",
+    "PPm#a=CaBaa-+==+#CA#",
+    "WWP#-a=Ba-#--++-#AB#",
+    "PPm#aAaa#=#OGGO#ABa#",
+    "--a=CAa#WB#hrrh#Aa#",
+    "WAaCAB#=CB#----#Ba#",
+    "CA-Aa#=CBa#=++=#a#",
+    "Ba-a#=CAa#-+--+##",
+    "--##WCAa# #B==a#",
+    "++#=Caa#  #B--a#",
+    "==#CAa#   #=++a#",
+    "--#Aa#    #Aaaa#",
+    "GG#a#     #C# #",
+    "OR##      #A#",
+    "--#       #a#",
+    "##         #"
+};
+
+static const char *const lancer[] = {
+    "###      #",
+    "OGh#    #O#",
+    "---#    #R#",
+    "+=+#    #r#",
+    "---#   #Oh#",
+    "GGOh#  #Rh#",
+    "OOhS# #GOR#",
+    "rhS-##GOrS#",
+    "S-+#GOOrSS##",
+    "GOh#RhS-+SGO#",
+    "OOhrS-+--hOr#",
+    "SSS-+-##hOr#",
+    "CG#-#  #OR#",
+    "WC#G#  #Rh#",
+    "CB#O#   #r#",
+    "--hR#   #S#",
+    "=+OS#    #",
+    "GOh#",
+    "WGS#",
+    "GOh#",
+    "Or#",
+    "Or#",
+    "G#",
+    "O#",
+    "R#",
+    "#"
+};
+
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 #define SPRITE(a) (a), COUNT(a)
 
@@ -229,42 +290,75 @@ static void sprite(int x, int y, const char *const rows[], int height, int bank,
     }
 }
 
+/* A short specular catch, not a persistent light that could pass for a shot. */
+static void glint(int x, int y, unsigned tick)
+{
+    int r = 4 - magnitude((int)(tick & 127) - 4);
+    if (r > 0) sparkle(x, y, r, WHITE);
+}
+
 static void exhaust(int x, int y, int length, unsigned tick)
 {
     int h = length + (int)((tick ^ (tick >> 2)) & 3);
     glow(x, y, 7, ORANGE, 112);
-    rect(x - 1, y - h, 3, h, RED);
-    rect(x - 2, y - 2, 5, 2, ORANGE);
-    rect(x, y - h + 1, 1, h, GOLD);
-    dot(x, y - 1, WHITE);
+    rect(x, y - h - 2, 1, h, RED);
+    rect(x - 1, y - h, 3, h, ORANGE);
+    rect(x - 2, y - 2, 5, 2, GOLD);
+    rect(x, y - h, 1, h, GOLD);
+    rect(x, y - 2, 1, 2, WHITE);
 }
 
 void draw_fighter(const Pilot *p, unsigned tick)
 {
     int x = (int)p->x, y = (int)p->y;
+    bool boost = p->overdrive > 0;
+    Ink jet = boost ? GOLD : CYAN;
     for (int d = -1; d <= 1; d += 2) {
-        int u = x + d * 3;
-        int h = 7 + (int)((tick * 3 + (unsigned)d) & 3);
-        glow(u, y + 15, 10, 0x18aaff, 134);
-        rect(u - 2, y + 12, 5, 4, 0x135bff);
-        rect(u - 1, y + 12, 3, h - 1, 0x139fff);
-        rect(u, y + 14, 1, h, CYAN);
-        rect(u - 1, y + 12, 3, 4, CYAN);
+        int u = x + d * 3 - p->bank;
+        int h = (boost ? 16 : 7) + (int)((tick * 3 + (unsigned)d) & 3);
+        glow(u, y + 16, boost ? 14 : 10, boost ? ORANGE : 0x18aaff, 134);
+        rect(u - 2, y + 12, 5, h / 2, boost ? RED : 0x135bff);
+        rect(u - 1, y + 12, 3, h, boost ? ORANGE : 0x139fff);
+        rect(u, y + 14, 1, h, jet);
+        rect(u - 1, y + 12, 3, h / 2, jet);
         rect(u, y + 12, 1, h - 2, WHITE);
+        if (boost) {
+            int v = y + 4 + p->bank * d * 2;
+            int tip = x + d * (p->bank ? 10 : 13) - p->bank;
+            rect(tip - 1, v, 3, h / 2, ORANGE);
+            rect(tip, v, 1, h, GOLD);
+            rect(tip, v, 1, h / 2, WHITE);
+        }
     }
     if (p->bank) sprite(x, y - 16, SPRITE(banking), p->bank, false);
     else sprite(x, y - 16, SPRITE(fighter), 0, false);
-    if (p->missiles) {
-        for (int d = -1; d <= 1; d += 2) {
-            int u = x + d * (p->bank ? 8 : 10) - p->bank;
-            int v = y + 1 + p->bank * d * 2;
-            rect(u - 2, v + 1, 5, 8, NIGHT);
-            rect(u - 1, v - 1, 3, 11, NIGHT);
-            rect(u - 1, v + 1, 3, 6, STEEL);
-            rect(u - 1, v + 2, 2, 5, ICE);
-            rect(u - 1, v + 1, 3, 2, RED);
-            rect(u, v, 1, 2, GOLD);
-            dot(u, v + 8, CYAN);
+    glint(x + p->bank, y - 6, tick);
+    for (int d = -1; d <= 1; d += 2) {
+        int u = x + d * (p->bank ? 8 : 10) - p->bank;
+        int v = y + 1 + p->bank * d * 2;
+        if (p->power == MAX_POWER || boost) {
+            int gun = u - d * 4;
+            rect(gun - 1, v - 7, 3, 9, NIGHT);
+            rect(gun, v - 6, 1, 5, jet);
+            rect(gun - 1, v - 2, 3, 2, boost ? GOLD : STEEL);
+            rect(gun, v - 2, 1, 3, WHITE);
+            dot(gun, v - 6, WHITE);
+        }
+        if (!p->missiles) continue;
+        bool twin = p->missiles > 1;
+        rect(u - 2, v + 1, 5, 8, NIGHT);
+        rect(u - 1, v - 1, 3, 11, NIGHT);
+        rect(u - 1, v + 1, 3, 6, STEEL);
+        rect(u - 1, v + 2, 2, 5, ICE);
+        rect(u - 1, v + 1, 3, 2, twin ? GOLD : RED);
+        rect(u, v, 1, 2, WHITE);
+        dot(u, v + 8, jet);
+        if (twin) {
+            u += 3 * d;
+            rect(u - 1, v - 1, 3, 9, NIGHT);
+            rect(u, v, 1, 6, GOLD);
+            rect(u, v + 1, 1, 2, RED);
+            dot(u, v + 7, jet);
         }
     }
 }
@@ -288,6 +382,7 @@ void draw_enemy(const Enemy *e, unsigned tick)
         exhaust(x - 12, y - 17, 5, tick);
         exhaust(x + 12, y - 17, 5, tick);
         sprite(x, y - 17, SPRITE(gunship), 0, hit);
+        glint(x - 1, y - 3, tick);
         for (int d = -1; d <= 1; d += 2)
             rect(x + 12 * d - 1, y + 1, 3, 2, tick & 16 ? GOLD : ORANGE);
         break;
@@ -295,12 +390,30 @@ void draw_enemy(const Enemy *e, unsigned tick)
         exhaust(x - 11, y - 12, 3, tick);
         exhaust(x + 11, y - 12, 3, tick);
         sprite(x, y - 12, SPRITE(carrier), 0, hit);
+        glint(x + 13, y - 8, tick);
         for (int d = -1; d <= 1; d += 2)
             rect(x + 14 * d - 1, y + 3, 3, 2, tick & 32 ? WHITE : GOLD);
         break;
     case INTERCEPTOR:
         exhaust(x, y - 11, 5, tick);
         sprite(x, y - 11, SPRITE(interceptor), 0, hit);
+        break;
+    case PRISM:
+        for (int d = -1; d <= 1; d += 2) {
+            int u = x + d * 5;
+            int h = 3 + wave(tick * 2) / 8;
+            rect(u - 1, y - 14 - h, 3, h, 0x328bff);
+            rect(u, y - 13 - h, 1, h, CYAN);
+        }
+        sprite(x, y - 14, SPRITE(prism), 0, hit);
+        rect(x - 1, y + 11, 3, 1, hit || (tick & 16) ? WHITE : ORANGE);
+        glint(x - 12, y - 12, tick);
+        glint(x + 16, y - 5, tick + 34);
+        break;
+    case LANCER:
+        exhaust(x, y - 13, 7, tick);
+        sprite(x, y - 13, SPRITE(lancer), 0, hit);
+        rect(x, y + 7 + wave(tick * 3) / 8, 1, 2, WHITE);
         break;
     }
 }
@@ -317,6 +430,10 @@ static const Metal rust   = {0x55203a, 0x9d3b36, 0xd95c2c, 0xffab51};
 static const Metal brass  = {0x7c392d, 0xcf741f, 0xffbd3e, 0xffed90};
 static const Metal violet = {0x312054, 0x543491, 0x9755cf, 0xe29aff};
 static const Metal scarlet = {0x791431, 0xe62932, 0xff6723, 0xffdc62};
+static const Metal cobalt = {0x162162, 0x2849a9, 0x437fe1, 0xa1dcff};
+static const Metal frost  = {0x3f55be, 0x45b9fa, 0x8af9ff, 0xf5ffff};
+static const Metal orchid = {0x450e56, 0x932574, 0xe24292, 0xffaada};
+static const Metal basalt = {0x211324, 0x422938, 0x725263, 0xc79288};
 
 static Mount at(Mount m, int x, int y)
 {
@@ -400,6 +517,16 @@ static void caution(Mount m, int x, int y, int bars)
             strip(m, x + 4 + i * 6 - j, y + j + 1, 3, 1, GOLD);
 }
 
+static void running_lights(Mount m, int x, int y, int n, Ink light, unsigned tick)
+{
+    strip(m, x-1,y-1, n*5+1,5, NIGHT);
+    int lit = (int)(tick / 5 % n);
+    for (int i = 0; i < n; ++i) {
+        strip(m, x+i*5,y, 4,2, i == lit ? WHITE : light);
+        strip(m, x+i*5,y+2, 4,1, STEEL);
+    }
+}
+
 /* One turn in 32 steps, radius 32. */
 static Mount orbit(Mount m, unsigned a, int r)
 {
@@ -437,10 +564,11 @@ static void turbine(Mount m, Metal p, unsigned tick)
 
 static void drive(Mount m, Metal p, Ink flame, unsigned tick)
 {
-    int h = 4 + (int)(wave(tick * 4) / 6);
     glow(m.x, m.y - 2, 13, flame, 93);
     for (int i = -6; i <= 6; i += 6) {
+        int h = 4 + wave(tick * 4 + i * 3) / 6;
         strip(m, i - 2, -h, 5, h, flame);
+        strip(m, i, -h-2, 1, 2, flame);
         strip(m, i - 1, 2 - h, 3, h - 2, WHITE);
     }
     plate(m, 0, 4, 11, 5, 3, iron);
@@ -463,6 +591,11 @@ static void manta(Mount m, unsigned tick)
     stroke(pod, 95,-46, 83,-19, jade.edge);
     stroke(pod, 83,-19, 67,-2, jade.edge);
     strip(pod, 94,-43, 5,2, tick & 8 ? CYAN : WHITE);
+    glint(pod.x + pod.d*83, pod.y - 19, tick);
+    stroke(pod, 35,16, 52,16, ocean.dark);
+    stroke(pod, 52,16, 63,5, ocean.dark);
+    stroke(pod, 52,17, 63,6, jade.edge);
+    running_lights(pod, 22,20, 4, CYAN, tick);
     drive(at(pod, -34,-43), jade, CYAN, tick);
     plate(pod, -39,4, 25,19,7, ocean);
     turbine(at(pod, -40,3), jade, tick);
@@ -486,10 +619,20 @@ static void manta(Mount m, unsigned tick)
     intake(m, 75,-26, 17,3, jade.edge);
     stroke(m, 103,-12, 89,-12, ICE);
     stroke(m, 89,-12, 83,-6, ICE);
+    plate(m, 83,7, 15,8,5, ocean);
+    running_lights(m, 72,5, 5, CYAN, tick);
+    stroke(m, 73,24, 86,24, ocean.dark);
+    stroke(m, 86,24, 109,1, ocean.dark);
+    stroke(m, 86,25, 109,2, jade.edge);
+    for (int i = 0; i < 3; ++i) {
+        stroke(m, 67+i*5,30, 72+i*5,25, ocean.dark);
+        stroke(m, 68+i*5,30, 73+i*5,25, jade.lit);
+    }
     SHELL(m, jade, {-36,40,56,62}, {-24,27,52,71}, {6,14,46,69},
           {23,22,45,61}, {44,33,43,53}, {58,37,41,46}, {62,39,40,42});
     SHELL(m, silver, {7,55,61,66}, {16,49,56,62}, {32,44,48,56},
           {43,41,43,49}, {51,40,41,44});
+    glint(m.x + m.d*48, m.y + 32, tick + 68);
     stroke(m, 34,7, 39,31, ocean.dark);
     stroke(m, 39,31, 39,45, ocean.dark);
     for (int i = 0; i < 4; ++i) {
@@ -530,6 +673,14 @@ static void foundry(Mount m, unsigned tick)
     plate(pod, 62,-1, 23,22,8, iron);
     turbine(at(pod, 62,-1), brass, tick);
     intake(pod, 49,-35, 18,3, rust.edge);
+    running_lights(pod, 48,25, 4, ORANGE, tick);
+    for (int i = -1; i <= 1; i += 2) {
+        plate(pod, 91,i*7, 5,6,2, rust);
+        strip(pod, 89,i*7-2, 5,5, NIGHT);
+        strip(pod, 90,i*7-1, 3,3, iron.lit);
+        strip(pod, 90,i*7-1, 3,1, ICE);
+    }
+    glint(pod.x + pod.d*76, pod.y - 21, tick + 20);
     for (int j = 0; j < 4; ++j) {
         stroke(pod, 84-j*4,21+j*6, 79-j*4,24+j*6, NIGHT);
         stroke(pod, 84-j*4,22+j*6, 79-j*4,25+j*6, GOLD);
@@ -566,6 +717,10 @@ static void foundry(Mount m, unsigned tick)
     plate(m, 85,-20, 15,15,5, rust);
     caution(m, 74,-30, 3);
     strip(m, 75,-21, 21,2, NIGHT);
+    running_lights(m, 76,-17, 4, GOLD, tick + 9);
+    plate(m, 92,11, 8,12,4, brass);
+    intake(m, 88,4, 9,5, brass.edge);
+    glint(m.x + m.d*103, m.y + 55, tick + 79);
     drive(at(m, 35,-57), brass, ORANGE, tick);
     SHELL(m, rust, {-44,0,36,46}, {-30,0,44,55}, {20,0,43,55},
           {32,0,38,49}, {46,0,28,37});
@@ -580,6 +735,273 @@ static void foundry(Mount m, unsigned tick)
     stroke(m, 44,31, 31,48, rust.dark);
     strip(m, 37,21, 8,3, NIGHT);
     strip(m, 37,26, 6,3, NIGHT);
+}
+
+/* Boreal: a slab-sided polar carrier. The serrated keel is a row of
+ * translucent cutters held in place by cobalt & brass locking collars. */
+static void cutter(Mount m, unsigned tick)
+{
+    SHELL(m, cobalt, {-8,-18,-5,18}, {8,-16,1,19}, {20,-11,-2,14},
+          {36,-9,-5,2}, {48,-10,-9,-8});
+    SHELL(m, frost, {-3,-14,1,16}, {10,-13,8,14}, {27,-10,-3,6}, {46,-10,-9,-8});
+    stroke(m, -11,6, -3,26, cobalt.lit);
+    stroke(m, -3,26, -9,39, cobalt.lit);
+    stroke(m, -10,6, -1,24, WHITE);
+    stroke(m, -1,24, 13,10, WHITE);
+    stroke(m, -6,16, 8,10, frost.base);
+    plate(m, 0,0, 19,7,4, cobalt);
+    plate(m, 0,-1, 10,5,3, iron);
+    running_lights(m, -7,-2, 3, CYAN, tick);
+    glint(m.x - m.d, m.y + 24, tick);
+}
+
+static void boreal(Mount m, unsigned tick)
+{
+    Mount pod = at(m, WING_DX, 0);
+    SHELL(pod, cobalt, {-49,32,38,44}, {-28,-26,34,62}, {-5,-59,26,89},
+          {16,-58,14,70}, {33,-25,6,36}, {43,-8,-4,5});
+    SHELL(pod, frost, {-60,58,59,60}, {-41,33,51,56}, {-15,12,38,49},
+          {2,24,31,41}, {12,27,28,32});
+    stroke(pod, 52,-49, 49,-32, WHITE);
+    stroke(pod, 49,-32, 28,-21, cobalt.lit);
+    SHELL(pod, frost, {-30,98,99,100}, {-20,55,72,95}, {-8,29,59,89},
+          {21,35,44,66}, {39,41,42,44});
+    stroke(pod, 92,-24, 71,-11, WHITE);
+    stroke(pod, 71,-11, 54,20, WHITE);
+    stroke(pod, 71,-11, 79,2, cobalt.base);
+    glint(pod.x + pod.d*71, pod.y - 11, tick + 37);
+    drive(at(pod, -9,-55), cobalt, CYAN, tick);
+    plate(pod, 0,-25, 25,11,6, cobalt);
+    intake(pod, -14,-30, 29,4, frost.lit);
+    plate(pod, 29,-5, 14,20,7, iron);
+    running_lights(pod, 22,-17, 3, GOLD, tick);
+    turbine(at(pod, 30,0), frost, tick);
+    cutter(at(pod, 46,9), tick+52);
+    plate(pod, 0,10, 31,25,9, cobalt);
+    caution(pod, -14,28, 4);
+
+    drive(at(m, 93,-42), cobalt, CYAN, tick);
+    drive(at(m, 125,-42), cobalt, CYAN, tick+8);
+    plate(m, 110,-1, 68,22,11, iron);
+    plate(m, 111,-15, 57,9,7, cobalt);
+    running_lights(m, 70,-16, 17, CYAN, tick);
+    for (int i = 0; i < 3; ++i) {
+        int u = 81 + i * 35;
+        plate(m, u,2, 16,8,4, silver);
+        intake(m, u-11,-2, 23,3, cobalt.lit);
+        cutter(at(m, u, i == 1 ? 18 : 11), tick+18*i);
+    }
+    SHELL(m, cobalt, {-62,44,46,48}, {-41,22,48,61}, {-21,12,56,72},
+          {18,16,39,71}, {40,31,41,53}, {55,35,37,40});
+    SHELL(m, frost, {-61,45,46,47}, {-38,36,50,59}, {-18,40,56,66},
+          {0,52,60,64}, {16,54,55,58});
+    stroke(m, 46,-49, 43,-36, WHITE);
+    stroke(m, 43,-36, 58,-15, cobalt.lit);
+    stroke(m, 42,-47, 54,-29, cobalt.lit);
+    stroke(m, 40,-42, 52,-33, WHITE);
+    stroke(m, 52,-33, 58,-34, WHITE);
+    plate(m, 43,-7, 17,19,8, cobalt);
+    turbine(at(m, 44,-9), frost, tick);
+    SHELL(m, frost, {4,35,45,63}, {16,31,53,65}, {37,34,45,54},
+          {52,35,40,45}, {65,36,37,38});
+    stroke(m, 34,18, 45,37, cobalt.lit);
+    stroke(m, 45,37, 38,54, WHITE);
+    plate(m, 47,14, 12,6,3, brass);
+    running_lights(m, 40,12, 3, CYAN, tick);
+    glint(m.x + m.d*45, m.y+37, tick+94);
+    SHELL(m, cobalt, {-48,0,10,16}, {-27,0,17,29}, {5,0,24,33}, {38,0,19,23});
+}
+
+/* Kraken's arms are overlapping ball joints. The wave travels outwards
+ * along each chain; the heavy cannon sockets stay on their fixed mounts. */
+typedef struct { int x, y; } Joint;
+
+static void arm(Mount m, const Joint chain[], int n, Metal p, Ink light, unsigned tick)
+{
+    for (int i = n-1; i >= 0; --i) {
+        int r = n-i < 6 ? 5 + n-i : 11;
+        Mount a = at(m, chain[i].x, chain[i].y);
+        a = orbit(a, tick / 3 - i*2, i < 6 ? i : 6);
+        disk(a.x, a.y, r, NIGHT);
+        disk(a.x, a.y-1, r-2, p.base);
+        disk(a.x, a.y+1, r-4, p.dark);
+        strip(a, -2,2-r, 5,2, p.lit);
+        strip(a, -1,2-r, 3,1, p.edge);
+        bool pulse = (tick / 4 + n - i) % 6 == 0;
+        diamond(a.x, a.y+1, r/3, pulse ? WHITE : light);
+        if (r > 8) strip(a, -1,0, 3,3, pulse ? light : NIGHT);
+    }
+}
+
+static void kraken(Mount m, unsigned tick)
+{
+    static const Joint crest[] = {
+        {43,-12},{56,-18},{68,-25},{80,-33},{93,-39},{107,-42},{121,-42},
+        {135,-39},{148,-34},{160,-26},{172,-19},{184,-12},{197,-7},{211,-5},
+        {225,-8},{238,-14},{250,-21},{261,-30},{272,-39},{284,-44},{295,-43},
+        {303,-36},{305,-27},{301,-19},{294,-16},{288,-20}
+    };
+    static const Joint coil[] = {
+        {44,5},{58,8},{72,11},{86,11},{100,8},{113,2},{125,-5},{139,-8},
+        {153,-7},{166,-2},{178,5},{190,13},{202,21},{212,31},{222,41},
+        {235,47},{249,50},{263,49},{276,44},{286,36},{291,25},{290,14},
+        {283,7},{274,6},{268,11},{268,18}
+    };
+    static const Joint curl[] = {
+        {38,13},{51,20},{64,27},{77,33},{90,38},{104,42},{118,44},
+        {132,44},{145,40},{156,33},{161,23},{158,14},{151,10},{144,13}
+    };
+    static const Joint jaw[] = {
+        {25,22},{31,35},{40,45},{52,51},{65,51},{76,47},{84,39},{88,30},{85,23}
+    };
+    arm(m, crest, COUNT(crest), violet, CYAN, tick);
+    arm(m, coil, COUNT(coil), orchid, MINT, tick+38);
+    arm(m, curl, COUNT(curl), violet, PINK, tick+64);
+    arm(m, jaw, COUNT(jaw), orchid, CYAN, tick+86);
+
+    Mount pod = at(m, WING_DX, 0);
+    SHELL(pod, violet, {-51,11,14,16}, {-40,-9,12,22}, {-22,-25,17,33},
+          {-4,-40,18,46}, {14,-34,12,42}, {31,-17,-3,29}, {39,-8,-6,5});
+    SHELL(pod, orchid, {-49,12,13,15}, {-32,-6,16,22}, {-11,-15,14,33},
+          {1,21,25,36}, {15,26,28,31});
+    for (int i = 0; i < 4; ++i) {
+        Mount gem = at(pod, 10-i*5,-36+i*5);
+        diamond(gem.x, gem.y, 4, NIGHT);
+        diamond(gem.x, gem.y, 2, tick/6%4 == (unsigned)i ? WHITE : CYAN);
+    }
+    plate(pod, 0,6, 28,23,10, orchid);
+    for (int i = -1; i <= 1; i += 2) {
+        Mount eye = at(pod, 29*i,0);
+        disk(eye.x, eye.y, 8, NIGHT);
+        ring(eye.x, eye.y, 6, violet.lit);
+        diamond(eye.x, eye.y, 4, MINT);
+        strip(eye, 0,-3, 1,7, NIGHT);
+    }
+
+    SHELL(m, violet, {-46,60,62,64}, {-27,27,60,75}, {-9,22,54,87},
+          {6,33,50,86}, {16,37,51,74}, {21,46,50,57});
+    for (int i = 0; i < 4; ++i) {
+        stroke(m, 63,-33, 68+i*4,-7+i*3, NIGHT);
+        stroke(m, 68+i*4,-7+i*3, 65+i*3,2+i*3, CYAN);
+    }
+    SHELL(m, orchid, {-65,0,3,6}, {-57,0,9,21}, {-41,0,25,41},
+          {-20,0,37,55}, {3,0,42,62}, {18,0,39,57}, {30,0,29,41}, {36,0,18,26});
+    SHELL(m, violet, {-54,15,22,25}, {-39,18,32,40}, {-17,28,45,52},
+          {-6,42,47,57}, {2,48,51,56});
+    for (int i = 0; i < 5; ++i) {
+        Mount node = at(m, 25+5*i,-44+7*i);
+        diamond(node.x, node.y, 5, violet.dark);
+        diamond(node.x, node.y, 3, tick/5%5 == (unsigned)i ? WHITE : CYAN);
+    }
+    Mount eye = at(m, 44,6);
+    disk(eye.x, eye.y, 16, NIGHT);
+    ring(eye.x, eye.y, 15, orchid.edge);
+    disk(eye.x, eye.y, 12, 0x13baac);
+    disk(eye.x, eye.y-2, 10, MINT);
+    int pupil = wave(tick / 2) / 5 - 3;
+    strip(eye, pupil-2,-9, 5,17, NIGHT);
+    strip(eye, pupil-3,-5, 7,8, NIGHT);
+    strip(eye, pupil+2,-6, 3,3, WHITE);
+    for (int i = 0; i < 6; ++i)
+        stroke(eye, -14,-2-i, 15,-13-i, i == 4 ? PINK : NIGHT);
+    glint(eye.x, eye.y-12, tick+31);
+}
+
+/* Vulcan: the molten membranes sit behind articulated black iron spars.
+ * Each recess has its own fluttering yellow-hot flame front. */
+static void furnace(Mount m, int n, unsigned tick)
+{
+    plate(m, 0,0, n*3+4,13,5, basalt);
+    strip(m, 1-n*3,-9, n*6-1,18, NIGHT);
+    for (int i = 0; i < n; ++i) {
+        int u = 2-n*3+i*6;
+        int h = 6 + wave(tick*2 + i*13) / 4;
+        strip(m, u,-8, 3,16, scarlet.dark);
+        strip(m, u,8-h, 3,h, scarlet.base);
+        strip(m, u,10-h, 3,h-2, ORANGE);
+        strip(m, u+1,12-h, 1,h-4, GOLD);
+        strip(m, u,8, 3,1, brass.edge);
+    }
+}
+
+static void vulcan(Mount m, unsigned tick)
+{
+    Mount pod = at(m, WING_DX, 0);
+    SHELL(pod, scarlet, {-53,22,25,30}, {-35,-7,28,51}, {-17,-68,27,73},
+          {3,-90,14,84}, {16,-72,9,44}, {32,-37,-5,21}, {44,-24,-16,-10});
+    SHELL(pod, basalt, {-57,22,26,30}, {-43,10,28,50}, {-17,27,54,78},
+          {5,60,84,93}, {32,86,93,99}, {53,99,100,101});
+    SHELL(pod, rust, {-42,39,41,43}, {-17,56,62,72}, {2,72,78,87},
+          {27,87,91,94}, {38,94,95,96});
+    stroke(pod, 43,-37, 71,-12, GOLD);
+    stroke(pod, 71,-12, 88,18, ORANGE);
+    SHELL(pod, basalt, {-40,24,26,29}, {-15,18,36,44}, {6,27,45,51},
+          {24,43,53,59}, {49,53,56,58}, {61,55,56,57});
+    SHELL(pod, brass, {8,38,44,49}, {24,46,52,56}, {49,54,56,57});
+    furnace(at(pod, 40,-10), 3, tick);
+    SHELL(pod, basalt, {-65,30,31,32}, {-48,7,24,30}, {-31,-16,11,25},
+          {-11,-39,6,30}, {14,-43,5,28}, {32,-23,-3,19}, {47,-13,-9,-6});
+    stroke(pod, 27,-56, 13,-32, ORANGE);
+    stroke(pod, 13,-32, 11,-20, GOLD);
+    for (int i = 0; i < 3; ++i) {
+        int u = -6 + i*5;
+        stroke(pod, u,-27, u+9,-36, basalt.dark);
+        stroke(pod, u+1,-27, u+10,-36, basalt.edge);
+    }
+    running_lights(pod, -12,-22, 5, ORANGE, tick);
+    plate(pod, 0,6, 29,25,9, basalt);
+    for (int i = 0; i < 3; ++i) {
+        strip(pod, -28,i*7-6, 4,4, NIGHT);
+        strip(pod, -27,i*7-5, 2,2, GOLD);
+    }
+
+    SHELL(m, scarlet, {-37,148,152,155}, {-19,76,136,181}, {-2,44,124,183},
+          {12,65,100,138}, {26,83,90,103}, {38,84,85,87});
+    SHELL(m, basalt, {-43,146,154,158}, {-33,115,146,163}, {-23,72,133,171},
+          {0,46,90,114}, {12,49,69,77});
+    stroke(m, 65,-5, 114,-24, scarlet.base);
+    stroke(m, 114,-24, 146,-31, GOLD);
+    stroke(m, 64,-4, 114,-23, ORANGE);
+    SHELL(m, basalt, {-40,146,149,156}, {-21,117,143,163}, {0,111,141,161},
+          {20,123,140,156}, {39,141,148,157}, {57,155,157,158});
+    SHELL(m, rust, {-4,117,132,136}, {18,128,136,140}, {37,143,147,153},
+          {51,153,154,156});
+    stroke(m, 129,14, 148,38, GOLD);
+    stroke(m, 91,7, 99,11, scarlet.dark);
+    stroke(m, 99,11, 103,22, scarlet.dark);
+    stroke(m, 91,8, 98,12, GOLD);
+    stroke(m, 98,12, 102,23, ORANGE);
+    plate(m, 141,-13, 21,20,9, basalt);
+    turbine(at(m, 141,-13), scarlet, tick);
+    running_lights(m, 131,2, 4, ORANGE, tick);
+    drive(at(m, 87,-48), basalt, ORANGE, tick);
+    furnace(at(m, 87,-11), 6, tick+16);
+    SHELL(m, basalt, {-10,37,48,69}, {1,29,61,76}, {25,27,62,76},
+          {43,34,57,68}, {64,59,60,61});
+    SHELL(m, brass, {14,34,43,52}, {28,32,41,47}, {44,33,36,40}, {55,32,33,34});
+    stroke(m, 66,27, 55,36, basalt.dark);
+    stroke(m, 55,36, 59,52, basalt.dark);
+    stroke(m, 56,36, 60,52, basalt.edge);
+    for (int i = 0; i < 3; ++i) {
+        stroke(m, 49,19+i*6, 67,9+i*6, NIGHT);
+        stroke(m, 49,20+i*6, 67,10+i*6, ORANGE);
+        stroke(m, 49,21+i*6, 67,11+i*6, scarlet.base);
+    }
+    SHELL(m, basalt, {-51,0,6,11}, {-33,0,23,38}, {-19,0,38,64},
+          {5,0,40,69}, {17,0,33,51}, {34,0,19,30});
+    SHELL(m, brass, {-65,68,69,70}, {-44,42,58,64}, {-32,25,47,58},
+          {-17,15,31,45}, {-8,12,18,23});
+    stroke(m, 63,-54, 53,-38, brass.edge);
+    stroke(m, 53,-38, 27,-20, rust.base);
+    glint(m.x + m.d*53, m.y-38, tick+46);
+    SHELL(m, basalt, {-33,18,26,33}, {-21,8,40,55}, {-11,6,39,61},
+          {-4,12,28,52}, {3,26,29,40});
+    for (int i = 0; i < 8; ++i) {
+        Ink c = i == 3 ? WHITE : i == 2 || i == 4 ? GOLD : i == 5 ? RED : NIGHT;
+        stroke(m, 16,-8+i, 54,-19+i, c);
+    }
+    strip(m, 35,-12, 3,5, NIGHT);
+    strip(m, 36,-11, 1,3, RED);
 }
 
 /* Perihelion: long split porcelain feathers around a gilded orbital crown. */
@@ -597,9 +1019,17 @@ static void seraph(Mount m, unsigned tick)
         stroke(plume, 87,-20, 57,1, violet.base);
         stroke(plume, 57,1, 36,9, violet.base);
         SHELL(plume, brass, {-2,66,70,72}, {18,24,40,55}, {31,4,13,32});
+        stroke(plume, 66,2, 47,16, brass.edge);
+        stroke(plume, 47,16, 26,24, brass.edge);
+        glint(plume.x + plume.d*47, plume.y+16, tick + i*13);
     }
     SHELL(pod, silver, {-39,-32,-28,-24}, {-22,-59,-40,-21}, {0,-69,-43,-17},
           {22,-57,-31,-15}, {48,-37,-32,-21}, {56,-33,-31,-29});
+    stroke(pod, -30,-32, -53,-10, silver.dark);
+    stroke(pod, -53,-10, -45,-13, silver.dark);
+    stroke(pod, -42,29, -34,43, silver.dark);
+    stroke(pod, -34,43, -27,28, brass.lit);
+    stroke(pod, -34,43, -34,49, brass.lit);
     for (int i = 0; i < 3; ++i) {
         Mount lens = at(pod, -51 + 7*i, -4 + i*11);
         diamond(lens.x, lens.y, 6, violet.dark);
@@ -611,6 +1041,8 @@ static void seraph(Mount m, unsigned tick)
           {-15,65,74,101}, {5,57,61,78}, {12,57,58,63});
     stroke(m, 106,-49, 91,-26, violet.base);
     stroke(m, 91,-26, 80,-20, violet.base);
+    stroke(m, 100,-32, 84,-14, brass.lit);
+    stroke(m, 84,-14, 72,-11, brass.lit);
     SHELL(m, violet, {-47,142,144,145}, {-26,106,130,141}, {-17,89,115,138},
           {4,74,106,128}, {20,85,110,117});
     SHELL(m, silver, {-45,141,142,144}, {-23,110,131,138}, {-16,103,121,132},
@@ -620,6 +1052,12 @@ static void seraph(Mount m, unsigned tick)
           {30,86,109,122}, {39,75,93,107}, {43,69,73,85});
     stroke(m, 135,1, 116,23, violet.dark);
     stroke(m, 116,23, 95,35, violet.dark);
+    for (int i = 0; i < 4; ++i) {
+        Mount pearl = at(m, 112-i*9,16+i*5);
+        diamond(pearl.x, pearl.y, 4, violet.base);
+        diamond(pearl.x, pearl.y, 2, (tick / 6) % 4 == (unsigned)i ? WHITE : GOLD);
+    }
+    glint(m.x + m.d*105, m.y - 42, tick + 88);
     SHELL(m, violet, {-14,26,44,57}, {-6,20,52,87}, {20,17,44,81},
           {41,17,36,67}, {59,25,29,40});
     SHELL(m, silver, {13,59,66,76}, {36,51,58,70}, {58,43,46,57}, {65,43,44,46});
@@ -634,6 +1072,7 @@ static void seraph(Mount m, unsigned tick)
     diamond(gem.x, gem.y, 5, PINK);
     diamond(gem.x, gem.y, 2, WHITE);
     glow(gem.x, gem.y, 12, PINK, (unsigned)wave(tick * 3) * 4);
+    glint(gem.x, gem.y, tick + 57);
     for (int i = 0; i < 3; ++i) {
         stroke(m, 48+i*4,14, 42+i*4,25, NIGHT);
         stroke(m, 49+i*4,14, 43+i*4,25, LILAC);
@@ -643,7 +1082,7 @@ static void seraph(Mount m, unsigned tick)
 
 static void bridge(Mount m, int stage, unsigned tick)
 {
-    if (stage == 0) {
+    if (stage == AZURE_BAY) {
         plate(m, 0,-26, 15,18,6, ocean);
         plate(m, 0,-36, 10,6,3, jade);
         strip(m, -6,-38, 13,3, NIGHT);
@@ -657,7 +1096,7 @@ static void bridge(Mount m, int stage, unsigned tick)
             strip(m, i*6-2,v+1, 5,2, CYAN);
             strip(m, i*6-2,v+3, 5,1, jade.base);
         }
-    } else if (stage == 1) {
+    } else if (stage == AMBER_SEA) {
         plate(m, 0,-32, 24,21,8, rust);
         for (int i = -2; i <= 2; ++i) {
             plate(m, i*8,-42, 4,12,2, iron);
@@ -670,7 +1109,51 @@ static void bridge(Mount m, int stage, unsigned tick)
         strip(m, -15,-16, 31,5, NIGHT);
         strip(m, -14,-15, 29,3, RED);
         strip(m, wave(tick) * 3 / 4 - 14,-15, 5,3, WHITE);
-    } else {
+    } else if (stage == GLACIER_STRAIT) {
+        for (int d = -1; d <= 1; d += 2) {
+            m.d = d;
+            SHELL(m, frost, {-66,0,1,2}, {-45,0,5,14}, {-28,0,12,22}, {-12,0,9,15});
+            strip(m, 17,-52, 3,21, NIGHT);
+            strip(m, 18,-50, 1,19, ICE);
+            strip(m, 17,-53, 3,3, tick & 16 ? GOLD : ORANGE);
+        }
+        m.d = 1;
+        plate(m, 0,-35, 24,8,5, cobalt);
+        running_lights(m, -17,-37, 7, GOLD, tick);
+        plate(m, 0,-18, 20,14,9, iron);
+        for (int i = 0; i < 3; ++i) {
+            diamond(m.x,m.y-18, 12-i*3, i == 0 ? cobalt.lit : i == 1 ? NIGHT : CYAN);
+        }
+        sparkle(m.x,m.y-18, 3 + wave(tick) / 10, WHITE);
+    } else if (stage == NEON_DELTA) {
+        for (int d = -1; d <= 1; d += 2) {
+            m.d = d;
+            SHELL(m, orchid, {-56,0,4,6}, {-42,0,9,14}, {-25,0,12,25}, {-9,0,6,17});
+            stroke(m, 5,-45, 14,-29, orchid.edge);
+            stroke(m, 14,-29, 14,-23, orchid.edge);
+        }
+        m.d = 1;
+        Mount lens = at(m, 0,-22);
+        disk(lens.x,lens.y, 14, NIGHT);
+        ring(lens.x,lens.y, 12, PINK);
+        spokes(lens, tick/3, 4, 8,11, violet.lit);
+        diamond(lens.x,lens.y, 7, MINT);
+        diamond(lens.x,lens.y, 4, WHITE);
+        glow(lens.x,lens.y, 10, MINT, (unsigned)wave(tick*2)*5);
+    } else if (stage == RIFT_CALDERA) {
+        furnace(at(m, 0,-37), 5, tick);
+        for (int d = -1; d <= 1; d += 2) {
+            m.d = d;
+            SHELL(m, rust, {-32,0,6,11}, {-22,0,11,18}, {-7,0,6,11}, {0,0,1,4});
+            stroke(m, 4,-24, 13,-20, NIGHT);
+            stroke(m, 13,-20, 4,-9, NIGHT);
+            stroke(m, 13,-19, 4,-8, GOLD);
+        }
+        m.d = 1;
+        diamond(m.x,m.y-19, 8, basalt.dark);
+        diamond(m.x,m.y-19, 6, RED);
+        diamond(m.x,m.y-19, 3, GOLD);
+    } else if (stage == HIGH_ORBIT) {
         for (int d = -1; d <= 1; d += 2) {
             m.d = d;
             SHELL(m, brass, {-47,24,25,26}, {-29,12,19,22}, {-20,2,12,20},
@@ -691,6 +1174,22 @@ static Metal flashed(Metal p)
 {
     return (Metal){tint(p.dark, WHITE, 125), tint(p.base, WHITE, 186),
                    tint(p.lit, WHITE, 214), WHITE};
+}
+
+/* Drift spent fuel up behind the wound, away from the firing line. */
+static void smoke(Mount m, unsigned tick)
+{
+    for (int i = 3; i >= 0; --i) {
+        int age = (int)((tick + i*11) % 44);
+        int drift = (wave(tick + i*19) - 16) * age / 56;
+        int r = 3 + age / 7;
+        Mount p = at(m, drift,-age);
+        disk(p.x, p.y, r, 0x302039);
+        disk(p.x-1, p.y-1, r-2, age < 8 ? rust.base : 0x624055);
+        strip(p, 0,-r+1, 3,1, age < 8 ? GOLD : 0x966373);
+    }
+    strip(m, -1,-2, 3,3, tick & 4 ? ORANGE : RED);
+    strip(m, 0,-3, 1,3, GOLD);
 }
 
 static void wreck(Mount m, unsigned tick)
@@ -715,6 +1214,7 @@ static void wreck(Mount m, unsigned tick)
     stroke(m, 15,3, 9,2, rust.base);
     stroke(m, 9,2, 5,7, rust.base);
     strip(m, -6,2, 3,2, tick & 8 ? GOLD : ORANGE);
+    smoke(at(m, 5,-2), tick);
 }
 
 static void cannon(Mount m, Metal trim, bool hit, bool broken, bool cracked, unsigned tick)
@@ -753,6 +1253,7 @@ static void cannon(Mount m, Metal trim, bool hit, bool broken, bool cracked, uns
         stroke(m, 13,-4, 8,1, NIGHT);
         stroke(m, -15,10, -11,4, NIGHT);
         stroke(m, -11,4, -7,6, NIGHT);
+        smoke(at(m, 15,-10), tick);
     }
 }
 
@@ -801,13 +1302,25 @@ static void reactor(Mount m, Metal trim, const Boss *b, unsigned tick)
     plate(m, 0,24, 13,4,2, iron);
     strip(m, -10,24, 21,3, NIGHT);
     strip(m, -9,25, 19,1, firing ? WHITE : sealed ? CYAN : ORANGE);
+    if (b->hp <= b->max_hp / 3) smoke(at(m, -21,-12), tick);
 }
 
 void draw_boss(const Boss *b, int stage, unsigned tick)
 {
     Mount centerline = { (int)b->x, (int)b->y, 1 };
-    Metal trim = stage == 0 ? jade : stage == 1 ? brass : silver;
-    if (stage == 2) {
+    static const struct {
+        void (*draw)(Mount, unsigned);
+        const Metal *trim;
+    } fleet[STAGES] = {
+        [AZURE_BAY]      = {manta, &jade},
+        [AMBER_SEA]      = {foundry, &brass},
+        [GLACIER_STRAIT] = {boreal, &frost},
+        [NEON_DELTA]     = {kraken, &orchid},
+        [RIFT_CALDERA]   = {vulcan, &basalt},
+        [HIGH_ORBIT]     = {seraph, &silver}
+    };
+    Metal trim = *fleet[stage].trim;
+    if (stage == HIGH_ORBIT) {
         Mount halo = at(centerline, 0,-37);
         ring(halo.x, halo.y, 30, brass.dark);
         ring(halo.x, halo.y, 29, GOLD);
@@ -817,9 +1330,7 @@ void draw_boss(const Boss *b, int stage, unsigned tick)
     for (int side = 0; side < 2; ++side) {
         Mount wing = centerline;
         wing.d = side ? 1 : -1;
-        if (stage == 0) manta(wing, tick);
-        else if (stage == 1) foundry(wing, tick);
-        else seraph(wing, tick);
+        fleet[stage].draw(wing, tick);
         cannon(at(wing, WING_DX, WING_DY), trim, b->flash[side] > 0,
                b->wing[side] <= 0, b->wing[side] <= b->wing_max / 3, tick);
     }

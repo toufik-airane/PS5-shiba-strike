@@ -51,6 +51,27 @@ static void timing(void)
     assert(g->player.bombs == stock - 2);
 }
 
+static void overdrive(void)
+{
+    flight();
+    Pilot *p = &a.game.player;
+    update(17, BTN_TRIANGLE, BTN_TRIANGLE);
+    p->charge = DRIVE_FULL;
+    update(50, 0, BTN_TRIANGLE);
+    assert(!p->overdrive && p->charge == DRIVE_FULL);
+    update(17, 0, 0);
+    update(1, BTN_TRIANGLE, 0);
+    update(17, 0, BTN_R1);
+    assert(p->overdrive && !p->charge && a.game.shot_count);
+    int remaining = p->overdrive;
+    tap(BTN_MENU);
+    update(500, 0, 0);
+    tap(BTN_MENU);
+    assert(p->overdrive == remaining);
+    update(50, 0, 0);
+    assert(p->overdrive == remaining - 3);
+}
+
 static void menus(void)
 {
     flight();
@@ -90,6 +111,7 @@ static void menus(void)
 int main(void)
 {
     timing();
+    overdrive();
     menus();
     puts("app tests passed");
     return 0;

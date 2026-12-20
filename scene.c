@@ -13,8 +13,22 @@ typedef struct {
 #include "artwork.h"
 
 enum { MID = WIDTH / 2 };
-static const char *const zones[] = {"AZURE BAY", "AMBER SEA", "HIGH ORBIT"};
-static const char *const targets[] = {"MANTA", "COLOSSUS", "SERAPH"};
+static const struct {
+    const char *zone, *target, *launch, *warning, *clear;
+} mission[STAGES] = {
+    [AZURE_BAY] = {"AZURE BAY", "MANTA", "STAY ON MY WING!",
+                   "TAKE OUT BOTH CANNONS!", "NICE FLYING, LYRA!"},
+    [AMBER_SEA] = {"AMBER SEA", "COLOSSUS", "LOW AND FAST. FOLLOW ME!",
+                   "SLIP THROUGH THE GAPS!", "ICE ON THE HORIZON!"},
+    [GLACIER_STRAIT] = {"GLACIER STRAIT", "BOREAL", "KEEP THE ICEBREAKERS SAFE!",
+                        "WATCH THE CROSS FIRE!", "THE STRAIT IS OPEN!"},
+    [NEON_DELTA] = {"NEON DELTA", "KRAKEN", "LIGHTS OUT. WE GO LOW!",
+                    "TWO BEAMS! STAY SHARP!", "CITY GRID BACK ONLINE!"},
+    [RIFT_CALDERA] = {"RIFT CALDERA", "VULCAN", "IT'S HOT DOWN HERE!",
+                      "FIND A GAP IN THE RAIN!", "NEXT STOP: HIGH ORBIT!"},
+    [HIGH_ORBIT] = {"HIGH ORBIT", "SERAPH", "ONE LAST CLIMB. LET'S GO!",
+                    "THREE BEAMS! SAVE A BOMB!", "WE'RE ALL COMING HOME!"}
+};
 static const struct { const char *mark, *name; Ink color; } supplies[ITEM_TYPES] = {
     [POWER] = {"P", "POWER UP", ORANGE}, [BEAM] = {"L", "LASER", CYAN},
     [SPREAD] = {"V", "SPREAD", 0xff7560}, [MISSILES] = {"M", "MISSILES", LILAC},
@@ -120,7 +134,11 @@ static void command(int x, int y, uint32_t key, Ink c)
         line(x - 3, y + 3, x + 3, y - 3, c);
     } else if (key == BTN_SQUARE) rim(x - 3, y - 3, 7, 7, c);
     else if (key == BTN_CIRCLE) ring(x, y, 4, c);
-    else if (key == BTN_MENU) {
+    else if (key == BTN_TRIANGLE) {
+        line(x - 5, y + 3, x, y - 5, c);
+        line(x, y - 5, x + 5, y + 3, c);
+        rect(x - 5, y + 3, 11, 1, c);
+    } else if (key == BTN_MENU) {
         for (int i = -3; i <= 3; i += 3) rect(x - 4, y + i, 9, 1, c);
     } else {
         rect(x - 4, y - 1, 9, 3, c);
@@ -210,16 +228,18 @@ static void manual(unsigned t)
         {BTN_CROSS, "RAPID FIRE", "HOLD CROSS OR R1"},
         {BTN_SQUARE, "SUPER BOMB", "PRESS SQUARE TO CLEAR ENEMY FIRE"},
         {BTN_CIRCLE, "FOCUS", "HOLD CIRCLE OR L1 TO SLOW DOWN AND FOCUS FIRE"},
+        {BTN_TRIANGLE, "SUN LANCE", "PRESS TRIANGLE WHEN THE DRIVE METER IS FULL"},
         {BTN_MENU, "PAUSE", "OPTIONS"}
     };
-    for (int i = 0; i < 5; ++i) {
-        int y = 59 + i * 21;
-        command(90, y + 6, controls[i].key, i == 2 ? GOLD : CYAN);
+    for (unsigned i = 0; i < sizeof controls / sizeof *controls; ++i) {
+        int y = 52 + i * 19;
+        command(90, y + 6, controls[i].key, controls[i].key == BTN_SQUARE ? GOLD :
+                controls[i].key == BTN_TRIANGLE ? MINT : CYAN);
         text(107, y, controls[i].name, 2, WHITE);
         text(269, y + 4, controls[i].keys, 1, ICE);
     }
     rect(80, 167, 480, 1, STEEL);
-    center(MID, 177, "LASERS PIERCE DOWNED FOES   /   MISSILES BLAST GROUPS", 1, CYAN);
+    center(MID, 177, "KILLS CHARGE THE DRIVE. THE LANCE BURNS THROUGH SHIPS AND BULLETS.", 1, MINT);
     for (int i = 0; i < ITEM_TYPES; ++i) {
         int x = 139 + (i % 4) * 120, y = 202 + (i / 4) * 40;
         supply(x, y, (ItemKind)i, t);
@@ -227,7 +247,7 @@ static void manual(unsigned t)
     }
     rect(80, 274, 480, 1, STEEL);
     center(MID, 286, "BOSS: DESTROY BOTH CANNONS, THEN TARGET THE REACTOR.", 1, GOLD);
-    center(MID, 300, "MOVE CLEAR OF THE RED LINE BEFORE THE BEAM FIRES.", 1, WHITE);
+    center(MID, 300, "DODGE THE RED LINES. ONLY A BOMB CAN STOP THE BEAMS.", 1, WHITE);
     center(MID, 322, "CROSS OR CIRCLE   -   BACK", 1, CYAN);
 }
 
@@ -281,15 +301,26 @@ static void instruments(const Game *g)
     Ink weapon = p->laser ? CYAN : ORANGE;
     text(x + 12, 29, p->laser ? "LASER" : "SPREAD", 1, ICE);
     for (int i = 0; i < MAX_POWER; ++i)
-        stripe(x + 69 + i * 19, 29, 16, 7, i < p->power ? weapon : STEEL);
-    text(x + 151, 29, "M", 1, p->missiles ? MINT : STEEL);
+        stripe(x + 60 + i * 16, 29, 13, 7, i < p->power ? weapon : STEEL);
+    text(x + 146, 29, p->missiles == 2 ? "M2" : p->missiles ? "M1" : "M-", 1,
+         p->missiles ? LILAC : STEEL);
+
+    bool ready = p->charge == DRIVE_FULL;
+    Ink drive = p->overdrive ? GOLD : ready ? MINT : CYAN;
+    for (int i = 0; i < 14; ++i) fade(x + 12 - i / 3, 40 + i, 148, 1, NIGHT, 207);
+    stripe(x + 8, 40, 3, 14, drive);
+    command(x + 24, 47, BTN_TRIANGLE, ready || p->overdrive ? drive : STEEL);
+    text(x + 35, 43, p->overdrive ? "LANCE" : ready ? "READY" : "DRIVE", 1, drive);
+    meter(x + 72, 45, 77, p->overdrive ? p->overdrive : p->charge,
+          p->overdrive ? DRIVE_TICKS : DRIVE_FULL, drive);
+    if (ready) sparkle(x + 73 + wave(g->tick) * 2, 46, 3, WHITE);
 
     bool battle = g->phase == BATTLE || g->phase == CLEAR;
     glass(MID - 85, 162, battle ? ORANGE : CYAN);
     if (battle) {
         bool armored = b->wing[0] || b->wing[1];
         const char *target = armored ? "CANNONS" : b->beam_timer ? "BEAM!" : "REACTOR";
-        snprintf(value, sizeof(value), "%s  /  %s", targets[g->stage], target);
+        snprintf(value, sizeof(value), "%s  /  %s", mission[g->stage].target, target);
         center(MID, 17, value, 1, b->beam_timer ? PINK : GOLD);
         if (armored) {
             meter(MID - 69, 29, 65, b->wing[0], b->wing_max, ORANGE);
@@ -298,9 +329,10 @@ static void instruments(const Game *g)
     } else {
         if (g->pickup_timer) {
             const int k = g->last_item;
-            center(MID, 17, supplies[k].name, 1, supplies[k].color);
+            center(MID, 17, k == MISSILES && p->missiles == 2 ? "QUAD MISSILES" :
+                   supplies[k].name, 1, supplies[k].color);
         } else {
-            snprintf(value, sizeof(value), "0%d  /  %s", g->stage + 1, zones[g->stage]);
+            snprintf(value, sizeof(value), "0%d  /  %s", g->stage + 1, mission[g->stage].zone);
             center(MID, 17, value, 1, WHITE);
         }
         int total = wave_duration(g->stage);
@@ -325,6 +357,14 @@ static void projectile(const Shot *s, int muzzle_y)
             line(x + d * 6, y + 4, x + d * 8, tail, LILAC);
         }
         sparkle(x, y - 6, 10, WHITE);
+    } else if (s->kind == SIDE_LASER) {
+        int dx = (int)(s->vx * 2.6f);
+        for (int i = -3; i <= 3; ++i) {
+            Ink c = magnitude(i) == 3 ? 0x4831ba : magnitude(i) > 1 ? LILAC : WHITE;
+            line(x + i, y - 6, x + i - dx, y + 33, c);
+        }
+        diamond(x, y - 6, 4, LILAC);
+        sparkle(x, y - 6, 3, WHITE);
     } else if (s->kind == ROUND) {
         int dx = (int)(s->vx * 1.5f);
         int dy = (int)(-s->vy * 1.5f);
@@ -338,13 +378,52 @@ static void projectile(const Shot *s, int muzzle_y)
         }
     } else {
         int dx = (int)s->vx, dy = (int)s->vy;
-        line(x - dx, y - dy, x - dx * 4, y - dy * 4, LILAC);
+        for (int i = 5; i >= 2; --i) {
+            int u = x - i * dx, v = y - i * dy;
+            fade(u - 2, v - 2, 5, 5, LILAC, 144 - i * 24);
+            line(u, v, u + dx, v + dy, i > 3 ? 0x897bdb : LILAC);
+        }
+        glow(x - dx, y - dy, 8, ORANGE, 194);
         line(x - dx, y - dy, x - dx * 2, y - dy * 2, GOLD);
         for (int i = -2; i <= 2; ++i)
             line(x + i, y, x + i - dx, y - dy, magnitude(i) == 2 ? 0x5647ab : WHITE);
         diamond(x, y, 3, LILAC);
         diamond(x, y, 1, WHITE);
     }
+}
+
+/* The rails mark the exact strip that catches hostile fire. The helix and
+ * rising shards follow game time, so even the muzzle freezes on pause. */
+static void lance(const Pilot *p, unsigned t)
+{
+    int x = (int)p->x, end = (int)p->y - 8;
+    fade(x - DRIVE_RADIUS, 0, 2 * DRIVE_RADIUS + 1, end, 0x5c3ef9, 115);
+    for (int s = -1; s <= 1; s += 2) {
+        int edge = x + s * DRIVE_RADIUS;
+        rect(edge, 0, 1, end, MINT);
+        int offset = s * 19;
+        for (int y = -(int)(t * 5 % 64); y < end; y += 32) {
+            int v = y + 32 < end ? y + 32 : end;
+            int u = x + offset, next = u - offset * (v - y) / 16;
+            line(u, y, next, v, LILAC);
+            line(u + s, y, next + s, v, CYAN);
+            sparkle(u, y, 3, WHITE);
+            offset = -offset;
+        }
+        for (unsigned i = 0; i < 12; ++i) {
+            unsigned n = noise(i, s);
+            int u = edge + s * (2 + (int)(n % 9));
+            int y = end - (int)((t * (5 + n % 4) + (n >> 8)) % FIELD_H);
+            rect(u, y - 12, 1, 12, i & 1 ? CYAN : LILAC);
+        }
+    }
+    int core = 6 + wave(t * 5) / 8;
+    rect(x - core - 4, 0, 2 * core + 9, end, 0x2582ff);
+    rect(x - core, 0, 2 * core + 1, end, CYAN);
+    rect(x - core + 3, 0, 2 * core - 5, end, 0xffffff);
+    glow(x, end, 30, CYAN, 222);
+    diamond(x, end - 2, 12, WHITE);
+    sparkle(x, end - 4, 22, MINT);
 }
 
 static void hostile(const Bullet *b)
@@ -367,14 +446,20 @@ static void hostile(const Bullet *b)
     }
 }
 
-static void cannon(const Boss *b, unsigned t)
+static void cannon(const Boss *b, int x, unsigned t)
 {
-    if (!b->beam_timer) return;
-    int x = b->beam_x, top = (int)b->y + CORE_DY + 24;
+    int top = (int)b->y + CORE_DY + 24;
     int w = BEAM_W / 2;
     line((int)b->x, top - 18, x, top, PINK);
     if (b->beam_timer > BEAM_ACTIVE) {
-        fade(x - w, top, BEAM_W, HEIGHT - top, RED, 52);
+        fade(x - w, top, BEAM_W, HEIGHT - top, RED, 93);
+        for (int y = top + 15; y < HEIGHT; y += 48) {
+            for (int s = -1; s <= 1; s += 2) {
+                int u = x + s * (w - 2);
+                line(u, y, u - s * 5, y - 4, WHITE);
+                line(u, y, u - s * 5, y + 4, WHITE);
+            }
+        }
         for (int y = top + t % 16; y < HEIGHT; y += 16) {
             rect(x - w, y, 1, 10, RED);
             rect(x + w, y, 1, 10, RED);
@@ -435,6 +520,15 @@ static void burst_fx(const Burst *b)
     if (age < 15) {
         glow(x, y, size * 24, ORANGE, 200 - age * 10);
         ring(x, y, 4 + t, age < 7 ? WHITE : GOLD);
+    }
+    /* Fragments keep their heading as the initial fireball cools. */
+    for (int i = 0; age < 22 && i < 6 * size; ++i) {
+        unsigned n = noise(x + i, y);
+        int dx = (int)(n % 41) - 20, dy = (int)((n >> 8) % 41) - 20;
+        int px = x + dx * t / 10, py = y + dy * t / 10 + age * age / 32;
+        if (age < 14) line(px, py, px - dx / 3, py - dy / 3, age < 6 ? WHITE : GOLD);
+        rect(px - 1, py, 3, 2, NIGHT);
+        line(px - 1, py, px + 1, py - ((age + i) & 1), age < 14 ? ORANGE : STEEL);
     }
     for (int i = 0; i < (big ? 22 : 10); ++i) {
         unsigned n = noise(i, x + y);
@@ -507,21 +601,16 @@ static void radio_call(Aviator who, int age, const char *heading, const char *li
 
 static void transmission(const Game *g)
 {
-    static const struct { const char *launch, *warning, *clear; } calls[STAGES] = {
-        {"STAY ON MY WING!", "TAKE OUT BOTH CANNONS!", "NICE FLYING, LYRA!"},
-        {"LOW AND FAST. FOLLOW ME!", "DODGE THE RED LINE!", "NEXT STOP: HIGH ORBIT!"},
-        {"ONE LAST CLIMB. LET'S GO!", "SAVE A BOMB FOR THE BEAM!", "WE'RE ALL COMING HOME!"}
-    };
     int stage = g->stage;
     if (g->phase == APPROACH) {
-        radio_call(LYRA, g->age, zones[stage], calls[stage].launch);
+        radio_call(LYRA, g->age, mission[stage].zone, mission[stage].launch);
     } else if (g->phase == WARNING) {
         char alert[32];
-        snprintf(alert, sizeof(alert), "%s INBOUND", targets[stage]);
-        radio_call(KIKO, g->age, alert, calls[stage].warning);
+        snprintf(alert, sizeof(alert), "%s INBOUND", mission[stage].target);
+        radio_call(KIKO, g->age, alert, mission[stage].warning);
     } else if (g->phase == CLEAR && g->age > 55) {
         const char *heading = stage == STAGES - 1 ? "MISSION COMPLETE" : "ZONE CLEAR";
-        radio_call(YUKI, g->age - 56, heading, calls[stage].clear);
+        radio_call(YUKI, g->age - 56, heading, mission[stage].clear);
     }
 }
 
@@ -532,10 +621,10 @@ static void flight(const App *a)
     const Boss *b = &g->boss;
     unsigned t = (unsigned)g->tick;
     draw_terrain(g->stage, t);
+    if (p->overdrive && in_combat(g)) lance(p, t);
     if (g->phase == BATTLE || (g->phase == LOST && b->hp) ||
         (g->phase == CLEAR && g->age < 100)) {
         draw_boss(b, g->stage, t);
-        cannon(b, t);
     }
     /* Keep the gauges readable through volleys, but give approaching
      * aircraft priority when the pilot flies up into the display. */
@@ -557,6 +646,9 @@ static void flight(const App *a)
     }
     for (int i = 0; i < g->burst_count; ++i) burst_fx(&g->bursts[i]);
     if (g->bomb_timer) shockwave(g);
+    if (b->beam_timer)
+        for (int i = 0; i < beam_count(g->stage); ++i)
+            cannon(b, beam_lane_x(b, i), t);
     if (!near_hud) instruments(g);
     if (p->hull) {
         int x = (int)p->x, y = (int)p->y;

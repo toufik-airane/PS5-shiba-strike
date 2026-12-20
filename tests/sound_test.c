@@ -34,16 +34,19 @@ static void mute(void)
     sound_render(pcm, TICK);
     assert(peak(pcm) > 1000);
     sound_play(SND_WARNING);
+    sound_play(SND_OVERDRIVE);
     sound_enable(false);
     assert(!sound_enabled());
-    sound_music(MUSIC_FLIGHT);
+    sound_music(MUSIC_NEON);
     sound_play(SND_BLAST);
+    sound_play(SND_READY);
     silence();
     sound_music(MUSIC_OFF);
     sound_enable(true);
     silence();
     /* Even a toggle shorter than one audio callback discards old cues. */
     sound_play(SND_ACCEPT);
+    sound_play(SND_ROCKET);
     sound_enable(false);
     sound_enable(true);
     silence();
@@ -72,11 +75,14 @@ static void music(void)
         sound_music(MUSIC_OFF);
         silence();
     }
+}
 
+static void volley(Music track, Sound gun, int interval, int rockets)
+{
     /* Compare uninterrupted output with repeated requests and callbacks
      * split across beat boundaries, including a pause in the middle. */
     static int16_t reference[30][SAMPLES];
-    sound_music(MUSIC_FLIGHT);
+    sound_music(track);
     for (int i = 0; i < 30; ++i) sound_render(reference[i], TICK);
     sound_music(MUSIC_MENU);
     sound_render(pcm, TICK);
@@ -85,7 +91,7 @@ static void music(void)
             sound_music(MUSIC_OFF);
             silence();
         }
-        sound_music(MUSIC_FLIGHT);
+        sound_music(track);
         sound_render(pcm, 257);
         sound_render(pcm + 257 * SOUND_CHANNELS, TICK - 257);
         assert(!memcmp(reference[i], pcm, sizeof(pcm)));
@@ -94,19 +100,25 @@ static void music(void)
     /* Rapid fire must stay audible without drowning out the backing. */
     sound_music(MUSIC_MENU);
     sound_render(pcm, TICK);
-    sound_music(MUSIC_FLIGHT);
+    sound_music(track);
+    int64_t backing = 0, shots = 0;
     for (int i = 0; i < 30; ++i) {
-        if (i % 3 == 0) sound_play(SND_FIRE);
+        if (i % interval == 0) sound_play(gun);
+        if (rockets && i % rockets == 0) sound_play(SND_ROCKET);
         sound_render(pcm, TICK);
-        if (i % 3 == 0) {
-            int changed = 0;
-            for (int j = 0; j < SAMPLES; ++j) {
-                int delta = pcm[j] - reference[i][j];
-                if (delta < -400 || delta > 400) ++changed;
-            }
-            assert(changed > SAMPLES / 3);
+        int changed = 0;
+        for (int j = 0; j < SAMPLES; ++j) {
+            int64_t delta = pcm[j] - reference[i][j];
+            if (delta < -400 || delta > 400) ++changed;
+            shots += delta * delta;
+            backing += reference[i][j] * reference[i][j];
         }
+        if (i % interval == 0) assert(changed > SAMPLES / 3);
     }
+    assert(shots < backing);
+    sound_music(MUSIC_OFF);
+    for (int i = 0; i < 15; ++i) sound_render(pcm, TICK);
+    silence();
 }
 
 static void heavy_mix(void)
@@ -134,6 +146,9 @@ int main(void)
     mute();
     individual_cues();
     music();
+    volley(MUSIC_FLIGHT, SND_FIRE, 3, 0);
+    volley(MUSIC_ICE, SND_FIRE, 4, 20);
+    volley(MUSIC_NEON, SND_LASER, 3, 20);
     heavy_mix();
     puts("sound tests passed");
     return 0;

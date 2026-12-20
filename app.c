@@ -19,13 +19,22 @@ void app_init(App *a, uint32_t seed)
     sound_music(MUSIC_MENU);
 }
 
+static Music flight_music(const Game *g)
+{
+    if (g->phase == CLEAR) return MUSIC_OFF;
+    if (g->phase == WARNING || g->phase == BATTLE) return MUSIC_BOSS;
+    if (g->stage == GLACIER_STRAIT) return MUSIC_ICE;
+    if (g->stage == NEON_DELTA || g->stage == RIFT_CALDERA) return MUSIC_NEON;
+    return MUSIC_FLIGHT;
+}
+
 static void play(App *a)
 {
     a->screen = PLAY;
     a->fraction = 0;
     a->pending = 0;
     a->choice = PRIMARY;
-    sound_music(a->game.phase == WARNING || a->game.phase == BATTLE ? MUSIC_BOSS : MUSIC_FLIGHT);
+    sound_music(flight_music(&a->game));
 }
 
 static void title(App *a)
@@ -79,8 +88,8 @@ static void menu(App *a, uint32_t pressed)
 static void advance(App *a, uint32_t held)
 {
     Game *g = &a->game;
-    /* Keep taps that started and ended between two simulation ticks. A
-     * bomb consumes its edge once, even when catching up several ticks. */
+    /* Preserve short taps. Bombs and Overdrive consume the press only once,
+     * even when advancing several ticks in the same frame. */
     uint32_t input = held | (a->pending & ~BTN_DIR);
     if (!(held & BTN_DIR)) input |= a->pending & BTN_DIR;
     Controls controls = {
@@ -88,7 +97,8 @@ static void advance(App *a, uint32_t held)
         .dy = !!(input & BTN_DOWN) - !!(input & BTN_UP),
         .fire = (input & (BTN_CROSS | BTN_R1)) != 0,
         .focus = (input & (BTN_CIRCLE | BTN_L1)) != 0,
-        .bomb = (a->pending & BTN_SQUARE) != 0
+        .bomb = (a->pending & BTN_SQUARE) != 0,
+        .overdrive = (a->pending & BTN_TRIANGLE) != 0
     };
     a->pending = 0;
     Phase old = g->phase;
@@ -101,9 +111,7 @@ static void advance(App *a, uint32_t held)
         a->delay = 500;
         sound_music(g->phase == WON ? MUSIC_WIN : MUSIC_OFF);
         break;
-    case WARNING: sound_music(MUSIC_BOSS); break;
-    case CLEAR: sound_music(MUSIC_OFF); break;
-    case APPROACH: sound_music(MUSIC_FLIGHT); break;
+    case WARNING: case CLEAR: case APPROACH: sound_music(flight_music(g)); break;
     default: break;
     }
 }

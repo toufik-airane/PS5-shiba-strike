@@ -8,24 +8,26 @@
 /* Coordinates are in pixels from the top left of the scrolling playfield.
  * Actors are positioned by their centres. Durations are in 60 Hz ticks. */
 enum {
-    FIELD_W = 640, FIELD_H = 360, STAGES = 3, MAX_POWER = 4, MAX_BOMBS = 5,
-    MAX_HULL = 5, MAX_ENEMIES = 40, MAX_SHOTS = 160, MAX_BULLETS = 384,
-    MAX_ITEMS = 20, MAX_BURSTS = 48, BOMB_TICKS = 78,
-    ROCKET_RADIUS = 48, SHOCK_TICKS = 12
+    FIELD_W = 640, FIELD_H = 360, MAX_POWER = 5, MAX_BOMBS = 5,
+    MAX_HULL = 5, MAX_ENEMIES = 40, MAX_SHOTS = 192, MAX_BULLETS = 384,
+    MAX_ITEMS = 20, MAX_BURSTS = 80, BOMB_TICKS = 78,
+    ROCKET_RADIUS = 64, SHOCK_TICKS = 12, DESCENT = 96,
+    DRIVE_FULL = 100, DRIVE_TICKS = 300, DRIVE_RADIUS = 24
 };
 
+enum { AZURE_BAY, AMBER_SEA, GLACIER_STRAIT, NEON_DELTA, RIFT_CALDERA, HIGH_ORBIT, STAGES };
 typedef enum { APPROACH, WAVES, WARNING, BATTLE, CLEAR, LOST, WON } Phase;
-typedef enum { DART, SWEEPER, GUNSHIP, CARRIER, INTERCEPTOR } EnemyKind;
+typedef enum { DART, SWEEPER, GUNSHIP, CARRIER, INTERCEPTOR, PRISM, LANCER } EnemyKind;
 typedef enum { POWER, BEAM, SPREAD, MISSILES, SHIELD, BOMB, REPAIR, MEDAL, ITEM_TYPES } ItemKind;
-typedef enum { ROUND, LASER, ROCKET } ShotKind;
+typedef enum { ROUND, LASER, ROCKET, SIDE_LASER } ShotKind;
 typedef enum { PELLET, ORB, NEEDLE } BulletKind;
 typedef enum { SPARK, BLAST, PICKUP, DETONATION, SHOCK_RING } BurstKind;
-typedef struct { int dx, dy; bool fire, focus, bomb; } Controls;
+typedef struct { int dx, dy; bool fire, focus, bomb, overdrive; } Controls;
 
 typedef struct {
     float x, y;
     int hull, bombs, power, shield, missiles, invulnerable;
-    int cooldown, missile_cooldown, bank;
+    int cooldown, missile_cooldown, bank, charge, overdrive;
     bool laser, focus;
 } Pilot;
 
@@ -65,6 +67,27 @@ typedef struct {
 } Game;
 
 static inline int wave_duration(int stage) { return 3000 + 180 * stage; }
+
+static inline bool in_combat(const Game *g)
+{
+    return g->phase == WAVES || (g->phase == BATTLE && g->age >= DESCENT);
+}
+
+static inline int beam_count(int stage)
+{
+    return stage == HIGH_ORBIT ? 3 : stage == NEON_DELTA ? 2 : 1;
+}
+
+/* Lane zero locks on the pilot. Fold the third lane inward near the edges
+ * so the telegraph, active beam and hit test always agree. */
+static inline int beam_lane_x(const Boss *b, int lane)
+{
+    if (!lane) return b->beam_x;
+    int step = b->beam_x < FIELD_W / 2 ? 148 : -148;
+    if (lane == 1) return b->beam_x + step;
+    int outer = b->beam_x - step;
+    return outer < 14 || outer >= FIELD_W - 14 ? b->beam_x + 2 * step : outer;
+}
 
 void game_start(Game *game, uint32_t seed);
 void game_tick(Game *game, Controls input);

@@ -15,21 +15,23 @@
   <a href="#play-on-desktop">Play on desktop</a>
 </p>
 
-**Shiba Strike** puts you in the cockpit of Squadron 07’s lead fighter. Fly as **Lyra**, a pilot inspired by a real Shiba Inu, with **Kiko** scouting ahead and **Yuki** on navigation. Your route takes you from the islands of Azure Bay, across the refineries of the Amber Sea, and into High Orbit.
+**Shiba Strike** puts you in the cockpit of Squadron 07’s lead fighter. Fly as **Lyra**, a pilot inspired by a real Shiba Inu, with **Kiko** scouting ahead and **Yuki** on navigation.
 
-Each zone ends with a flying fortress. Destroy both wing cannons to expose the reactor. When the red line locks onto your fighter, slip sideways before the beam fires.
+Fight through **six zones**. Chase fighters across Azure Bay and the Amber Sea, weave through ice floes in Glacier Strait, then cross the night canals of Neon Delta and the lava rivers of Rift Caldera on your way to High Orbit.
+
+Each zone ends with a flying fortress. Break both wing cannons to expose the reactor. Slip out of the red lanes before the beams fire: Kraken locks onto two lanes at once, and Seraph covers three.
 
 ## Screenshots
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <a href="docs/screenshots/azure-bay.png"><img src="docs/screenshots/azure-bay.png" alt="Twin guns and two angled shots firing at the first formation over a tropical harbor"></a><br>
+      <a href="docs/screenshots/azure-bay.png"><img src="docs/screenshots/azure-bay.png" alt="Lyra opening fire over the islands and docks of Azure Bay"></a><br>
       <strong>Azure Bay</strong> · First contact
     </td>
     <td width="50%" align="center">
-      <a href="docs/screenshots/manta.png"><img src="docs/screenshots/manta.png" alt="Lyra’s blue laser striking Manta’s exposed reactor alongside the fortress’s red beam"></a><br>
-      <strong>Manta</strong> · Laser duel
+      <a href="docs/screenshots/manta.png"><img src="docs/screenshots/manta.png" alt="The first flying fortress above Azure Bay"></a><br>
+      <strong>Manta</strong> · Wing cannons
     </td>
   </tr>
   <tr>
@@ -38,7 +40,27 @@ Each zone ends with a flying fortress. Destroy both wing cannons to expose the r
       <strong>Amber Sea</strong> · Kiko on the radio
     </td>
     <td align="center">
-      <a href="docs/screenshots/seraph.png"><img src="docs/screenshots/seraph.png" alt="A fan of blue shots breaking Seraph’s left cannon above the curve of the planet"></a><br>
+      <a href="docs/screenshots/glacier-strait.png"><img src="docs/screenshots/glacier-strait.png" alt="A dogfight over the blue ice of Glacier Strait"></a><br>
+      <strong>Glacier Strait</strong> · Ice patrol
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/screenshots/neon-delta.png"><img src="docs/screenshots/neon-delta.png" alt="Squadron 07 flying through city lights and canals"></a><br>
+      <strong>Neon Delta</strong> · Night raid
+    </td>
+    <td align="center">
+      <a href="docs/screenshots/kraken.png"><img src="docs/screenshots/kraken.png" alt="Kraken firing its twin beams over Neon Delta"></a><br>
+      <strong>Kraken</strong> · Double beam
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/screenshots/rift-caldera.png"><img src="docs/screenshots/rift-caldera.png" alt="Lyra above the lava rivers of Rift Caldera"></a><br>
+      <strong>Rift Caldera</strong> · Into the fire
+    </td>
+    <td align="center">
+      <a href="docs/screenshots/seraph.png"><img src="docs/screenshots/seraph.png" alt="The final duel with Seraph in orbit above the planet"></a><br>
       <strong>High Orbit</strong> · Taking on Seraph
     </td>
   </tr>
@@ -52,17 +74,20 @@ Each zone ends with a flying fortress. Destroy both wing cannons to expose the r
 | Fire continuously | Hold Cross or R1 | Hold Space or Enter |
 | Slow down and focus fire | Hold Circle or L1 | Hold Shift |
 | Use a super bomb | Square | B |
+| Activate the Sun Lance when ready | Triangle | V |
 | Pause or resume | Options | P |
 | Confirm / back | Cross / Circle | Enter / Esc |
 
 **Try R1 + L1 against a boss.** Focus pulls the spread into a tight stream and marks the center of your fighter so you can thread it between bullets. Release L1 to sweep the screen again.
 
+**Save the Sun Lance for a crowded screen or an exposed reactor.** Kills, medals and spare weapon upgrades charge the drive. When the gauge reads **READY**, press Triangle for five seconds of Overdrive. Sweep the beam across formations to burn through aircraft and incoming bullets. Keep firing your regular guns at the same time. The lance can’t stop a fortress beam, but a super bomb can.
+
 ### Pickups
 
 Fly over a pickup to collect it. The symbol on the crate tells you what’s inside:
 
-- **P / V / L** — Power up, switch to spread, or switch to laser. At full power, spread fires ten shots per volley. A laser pulse keeps going through enemies it destroys.
-- **M** — Add twin homing missiles. Their explosions hit nearby aircraft too.
+- **P / V / L** — Power up, switch to spread, or switch to laser. Spread starts with six shots and reaches fourteen at level five. Lasers pierce enemies they destroy and gain two side beams at level three.
+- **M** — The first crate adds twin homing missiles. The second upgrades them to four. Each explosion also hits nearby aircraft.
 - **S / + / B** — Pick up a shield, repair one hull point, or restock a super bomb. A bomb clears enemy fire and interrupts a fortress beam.
 - **$** — Collect medals to build your combo. Every ten combo points raises the score multiplier.
 

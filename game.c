@@ -2,7 +2,7 @@
 #include "game.h"
 #include "sound.h"
 
-enum { APPROACH_TIME = 90, WARNING_TIME = 144, DESCENT = 96, CLEAR_TIME = 180 };
+enum { APPROACH_TIME = 90, WARNING_TIME = 144, CLEAR_TIME = 180 };
 
 static float absf(float x) { return x < 0 ? -x : x; }
 static float clamp(float x, float low, float high)
@@ -56,9 +56,21 @@ static void timers(Game *g)
     if (g->player.invulnerable) --g->player.invulnerable;
     if (g->player.cooldown) --g->player.cooldown;
     if (g->player.missile_cooldown) --g->player.missile_cooldown;
+    /* A radio cut-in or fortress arrival must not burn the pilot's boost. */
+    if (g->player.overdrive && in_combat(g)) --g->player.overdrive;
     if (g->bomb_timer) --g->bomb_timer;
     if (g->pickup_timer) --g->pickup_timer;
     if (g->combo_time && !--g->combo_time) g->combo = 0;
+}
+
+static void charge(Pilot *p, int amount)
+{
+    if (p->overdrive || p->charge == DRIVE_FULL) return;
+    p->charge += amount;
+    if (p->charge >= DRIVE_FULL) {
+        p->charge = DRIVE_FULL;
+        sound_play(SND_READY);
+    }
 }
 
 static void award(Game *g, int value)
@@ -66,6 +78,7 @@ static void award(Game *g, int value)
     if (g->combo < 99) ++g->combo;
     g->combo_time = 180;
     g->score += value * (1 + g->combo / 10);
+    charge(&g->player, value >= 800 ? 8 : 3);
 }
 
 static void drop(Game *g, float x, float y, ItemKind kind)
@@ -82,8 +95,12 @@ static void collect(Game *g, ItemKind kind)
     case POWER: case BEAM: case SPREAD:
         if (kind != POWER) p->laser = kind == BEAM;
         if (p->power < MAX_POWER) ++p->power;
+        else charge(p, 12);
         break;
-    case MISSILES: p->missiles = 1; break;
+    case MISSILES:
+        if (p->missiles < 2) ++p->missiles;
+        else charge(p, 12);
+        break;
     case SHIELD: p->shield = 1; break;
     case BOMB: if (p->bombs < MAX_BOMBS) ++p->bombs; break;
     case REPAIR: if (p->hull < MAX_HULL) ++p->hull; break;
@@ -122,7 +139,10 @@ static void move_items(Game *g)
 
 /* Each cue launches a formation, optionally covering a supply plane. Bombs
  * are parachuted directly so the player can always earn a refill. */
-typedef enum { VEE, TRAIN, WALL, SCISSORS, BANK, RAID, ESCORT, FORT, PINCER } Formation;
+typedef enum {
+    VEE, TRAIN, WALL, SCISSORS, BANK, RAID, ESCORT, FORT, PINCER,
+    PICKET, GLIDE, SLALOM, DIVE, SPEARHEAD
+} Formation;
 typedef struct { int at; Formation formation; int x; ItemKind cargo; } Cue;
 
 static const Cue port[] = {
@@ -154,6 +174,60 @@ static const Cue refinery[] = {
     {2800, RAID, 92, ITEM_TYPES}, {2910, SCISSORS, 320, ITEM_TYPES},
     {3010, PINCER, 320, ITEM_TYPES}
 };
+static const Cue glacier[] = {
+    {0, PICKET, 320, BEAM}, {140, TRAIN, 202, ITEM_TYPES},
+    {260, GLIDE, 492, SHIELD}, {365, VEE, 320, ITEM_TYPES},
+    {480, SCISSORS, 184, ITEM_TYPES}, {600, ESCORT, 425, BOMB},
+    {700, PICKET, 320, ITEM_TYPES}, {830, BANK, 455, MISSILES},
+    {950, GLIDE, 140, ITEM_TYPES}, {1060, WALL, 320, ITEM_TYPES},
+    {1190, TRAIN, 510, REPAIR}, {1300, PINCER, 320, ITEM_TYPES},
+    {1400, FORT, 320, ITEM_TYPES}, {1500, SCISSORS, 178, SPREAD},
+    {1610, PICKET, 320, ITEM_TYPES}, {1720, RAID, 98, BOMB},
+    {1850, GLIDE, 460, ITEM_TYPES}, {1960, TRAIN, 320, SHIELD},
+    {2070, GLIDE, 160, ITEM_TYPES}, {2170, VEE, 321, ITEM_TYPES},
+    {2280, ESCORT, 464, POWER}, {2400, BANK, 125, ITEM_TYPES},
+    {2510, PICKET, 320, MISSILES}, {2620, WALL, 320, ITEM_TYPES},
+    {2740, SCISSORS, 320, BOMB}, {2850, GLIDE, 130, REPAIR},
+    {2960, PINCER, 320, ITEM_TYPES}, {3070, BANK, 495, ITEM_TYPES},
+    {3180, VEE, 320, ITEM_TYPES}
+};
+static const Cue delta[] = {
+    {0, SLALOM, 148, SPREAD}, {120, SLALOM, 495, ITEM_TYPES},
+    {220, BANK, 176, MISSILES}, {330, PICKET, 320, ITEM_TYPES},
+    {440, RAID, 512, ITEM_TYPES}, {545, WALL, 320, BOMB},
+    {665, DIVE, 120, ITEM_TYPES}, {770, GLIDE, 496, SHIELD},
+    {880, SCISSORS, 320, ITEM_TYPES}, {985, SLALOM, 460, ITEM_TYPES},
+    {1100, ESCORT, 226, REPAIR}, {1220, DIVE, 520, ITEM_TYPES},
+    {1330, PINCER, 320, BEAM}, {1430, TRAIN, 168, ITEM_TYPES},
+    {1540, FORT, 320, ITEM_TYPES}, {1650, BANK, 490, BOMB},
+    {1760, PICKET, 320, ITEM_TYPES}, {1875, SLALOM, 155, POWER},
+    {1990, TRAIN, 470, ITEM_TYPES}, {2090, GLIDE, 160, ITEM_TYPES},
+    {2210, WALL, 320, MISSILES}, {2320, SCISSORS, 320, ITEM_TYPES},
+    {2430, DIVE, 512, ITEM_TYPES}, {2535, RAID, 110, REPAIR},
+    {2640, SLALOM, 444, ITEM_TYPES}, {2750, PICKET, 320, BOMB},
+    {2860, BANK, 120, SHIELD}, {2970, DIVE, 490, ITEM_TYPES},
+    {3080, ESCORT, 320, ITEM_TYPES}, {3190, WALL, 320, ITEM_TYPES},
+    {3300, SLALOM, 196, ITEM_TYPES}
+};
+static const Cue caldera[] = {
+    {0, SPEARHEAD, 320, SHIELD}, {110, BANK, 482, ITEM_TYPES},
+    {210, SCISSORS, 320, POWER}, {315, DIVE, 100, ITEM_TYPES},
+    {420, DIVE, 520, BOMB}, {520, ESCORT, 320, ITEM_TYPES},
+    {630, GLIDE, 162, MISSILES}, {730, VEE, 450, ITEM_TYPES},
+    {825, SLALOM, 180, ITEM_TYPES}, {940, SPEARHEAD, 464, BEAM},
+    {1050, PICKET, 320, ITEM_TYPES}, {1160, WALL, 320, REPAIR},
+    {1270, PINCER, 320, ITEM_TYPES}, {1380, BANK, 470, ITEM_TYPES},
+    {1480, ESCORT, 175, BOMB}, {1590, SPEARHEAD, 175, ITEM_TYPES},
+    {1690, DIVE, 512, ITEM_TYPES}, {1800, TRAIN, 320, SPREAD},
+    {1900, FORT, 320, ITEM_TYPES}, {2000, GLIDE, 490, SHIELD},
+    {2120, SCISSORS, 320, ITEM_TYPES}, {2230, SLALOM, 138, ITEM_TYPES},
+    {2340, RAID, 92, MISSILES}, {2440, SPEARHEAD, 320, ITEM_TYPES},
+    {2540, DIVE, 488, BOMB}, {2650, WALL, 320, ITEM_TYPES},
+    {2750, PICKET, 320, ITEM_TYPES}, {2870, SLALOM, 142, REPAIR},
+    {2990, ESCORT, 460, ITEM_TYPES}, {3100, DIVE, 115, ITEM_TYPES},
+    {3200, BANK, 495, BOMB}, {3300, SPEARHEAD, 320, ITEM_TYPES},
+    {3400, SCISSORS, 320, ITEM_TYPES}, {3510, PINCER, 320, ITEM_TYPES}
+};
 static const Cue orbit[] = {
     {0, PINCER, 320, BEAM}, {100, TRAIN, 485, ITEM_TYPES},
     {185, TRAIN, 146, ITEM_TYPES}, {295, FORT, 320, ITEM_TYPES},
@@ -171,30 +245,68 @@ static const Cue orbit[] = {
     {2610, FORT, 320, ITEM_TYPES}, {2710, TRAIN, 320, REPAIR},
     {2820, WALL, 320, ITEM_TYPES}, {2920, BANK, 127, ITEM_TYPES},
     {3010, PINCER, 448, BOMB}, {3120, SCISSORS, 320, ITEM_TYPES},
-    {3200, RAID, 112, ITEM_TYPES}
+    {3200, RAID, 112, ITEM_TYPES}, {3290, GLIDE, 478, MISSILES},
+    {3390, DIVE, 125, ITEM_TYPES}, {3490, PICKET, 320, BOMB},
+    {3600, SPEARHEAD, 320, REPAIR}, {3710, SLALOM, 178, ITEM_TYPES}
 };
+
+static const struct { const Cue *cues; int count; } charts[STAGES] = {
+#define CHART(a) {a, sizeof(a) / sizeof(*(a))}
+    [AZURE_BAY] = CHART(port), [AMBER_SEA] = CHART(refinery),
+    [GLACIER_STRAIT] = CHART(glacier), [NEON_DELTA] = CHART(delta),
+    [RIFT_CALDERA] = CHART(caldera), [HIGH_ORBIT] = CHART(orbit)
+#undef CHART
+};
+
+static const struct { int hp, half_w, half_h, points; float speed; } aircraft[] = {
+    [DART]        = { 3,  9,  8,  100, 1.82f},
+    [SWEEPER]     = { 6, 12, 10,  200, 1.27f},
+    [GUNSHIP]     = {48, 21, 17,  800, 1.35f},
+    [CARRIER]     = { 8, 16, 12,  400, 1.02f},
+    [INTERCEPTOR] = { 7, 11, 11,  300, 1.80f},
+    [PRISM]       = {68, 19, 14, 1200, 1.48f},
+    [LANCER]      = {20, 12, 13,  450, 1.64f}
+};
+
+static void deploy(Game *g, EnemyKind kind, float x, float y, float vx, int pattern)
+{
+    if (g->enemy_count == MAX_ENEMIES) return;
+    Enemy *e = &g->enemies[g->enemy_count++];
+    *e = (Enemy){.x = x, .y = y, .origin = x, .kind = kind,
+                 .vx = vx, .vy = aircraft[kind].speed, .hp = aircraft[kind].hp, .pattern = pattern};
+    if (kind == GUNSHIP || kind == PRISM) e->hp += 12 * g->stage;
+    else if (kind != CARRIER) e->vy += 0.09f * g->stage;
+}
 
 static void spawn(Game *g, EnemyKind kind, float x, int delay, float vx, int pattern)
 {
-    static const int hp[] = {3, 6, 32, 8, 7};
-    static const float speed[] = {1.82f, 1.27f, 1.35f, 1.02f, 1.8f};
-    if (g->enemy_count == MAX_ENEMIES) return;
-    Enemy *e = &g->enemies[g->enemy_count++];
-    *e = (Enemy){.x = x, .y = -18 - delay, .origin = x, .kind = kind,
-                 .vx = vx, .vy = speed[kind], .hp = hp[kind], .pattern = pattern};
-    if (kind == GUNSHIP) e->hp += 7 * g->stage;
-    else if (kind != CARRIER) e->vy += 0.14f * g->stage;
+    deploy(g, kind, x, -18 - delay, vx, pattern);
+}
+
+/* Flank the pilot below the HUD. Even a full spread trained on the top of
+ * the screen leaves room for a crosswind flight to break through. */
+static void flank(Game *g)
+{
+    int t = (g->age - 180) % (450 - 30 * g->stage);
+    if (t > 42 || t % 14) return;
+    int slot = t / 14;
+    for (int s = -1; s <= 1; s += 2) {
+        float x = s == 1 ? -12 : FIELD_W + 12;
+        if (g->player.y < 160 && absf(g->player.x - x) < 104) continue;
+        if (slot == 3 && g->stage >= NEON_DELTA)
+            deploy(g, LANCER, x, 54, s * 4.4f, 0);
+        else
+            deploy(g, SWEEPER, x, 56 + slot * 6, s * 3.4f, 2);
+    }
 }
 
 static void launch_wave(Game *g)
 {
-    static const Cue *const charts[] = {port, refinery, orbit};
-    static const int counts[] = {sizeof port / sizeof *port, sizeof refinery / sizeof *refinery,
-                                 sizeof orbit / sizeof *orbit};
+    if (g->stage != AZURE_BAY && g->age >= 180) flank(g);
     if (g->age != g->next_wave) return;
-    const Cue *chart = charts[g->stage];
+    const Cue *chart = charts[g->stage].cues;
     const Cue *c = &chart[g->wave++];
-    g->next_wave = g->wave < counts[g->stage] ? chart[g->wave].at : -1;
+    g->next_wave = g->wave < charts[g->stage].count ? chart[g->wave].at : -1;
     int x = roll(g, 2) ? c->x : FIELD_W - c->x;
     int dir = x < FIELD_W / 2 ? 1 : -1;
     int lead = roll(g, 3);
@@ -240,6 +352,34 @@ static void launch_wave(Game *g)
             spawn(g, INTERCEPTOR, FIELD_W / 2 + s * 100, 92, 0, 2);
         }
         break;
+    case PICKET:
+        for (int s = -1; s <= 1; s += 2) {
+            spawn(g, PRISM, FIELD_W / 2 + s * 152, 0, 0, s);
+            for (int i = 0; i < 3; ++i)
+                spawn(g, DART, FIELD_W / 2 + s * (28 + i * 35), 22 * i, 0, i);
+        }
+        break;
+    case GLIDE:
+        spawn(g, PRISM, x, 21, 0, dir);
+        for (int i = 0; i < 5; ++i)
+            spawn(g, SWEEPER, FIELD_W - x - i * dir * 35, i * 29, -dir * 1.6f, i % 3);
+        break;
+    case SLALOM:
+        for (int i = 0; i < 5; ++i) {
+            spawn(g, DART, x, i * 35, 0, 3);
+            spawn(g, LANCER, FIELD_W - x, i * 35 + 17, -dir * 1.25f, i);
+        }
+        break;
+    case DIVE:
+        for (int i = 0; i < 6; ++i)
+            spawn(g, LANCER, x + dir * i * 69, 14 * i, dir * 0.6f, i);
+        break;
+    case SPEARHEAD:
+        spawn(g, GUNSHIP, x, 54, 0, lead);
+        for (int s = -1; s <= 1; s += 2)
+            for (int i = 1; i <= 3; ++i)
+                spawn(g, LANCER, x + s * 48 * i, 15 * i, -s * 0.55f, i);
+        break;
     }
     if (c->cargo == BOMB) drop(g, x, -10, BOMB);
     else if (c->cargo != ITEM_TYPES) spawn(g, CARRIER, x, 45, 0, c->cargo);
@@ -247,13 +387,13 @@ static void launch_wave(Game *g)
 
 static void destroy(Game *g, int i)
 {
-    static const int points[] = {100, 200, 800, 400, 300};
     Enemy *e = &g->enemies[i];
-    award(g, points[e->kind]);
+    award(g, aircraft[e->kind].points);
     ++g->kills;
     burst(g, e->x, e->y, BLAST);
     sound_play(SND_BLAST);
     if (e->kind == CARRIER) drop(g, e->x, e->y, (ItemKind)e->pattern);
+    else if (e->kind == PRISM) drop(g, e->x, e->y, roll(g, 2) ? MISSILES : MEDAL);
     else if (e->kind == GUNSHIP) {
         static const ItemKind cargo[] = {POWER, REPAIR, SHIELD, MEDAL, MEDAL};
         drop(g, e->x, e->y, cargo[roll(g, 5)]);
@@ -288,7 +428,7 @@ static void move_enemies(Game *g)
         float old_y = e->y;
         e->y += e->vy;
         e->x += e->vx;
-        float speed = 1.55f + 0.2f * g->stage;
+        float speed = 1.55f + 0.11f * g->stage;
         bool ahead = e->y < g->player.y - 20;
         switch (e->kind) {
         case DART: {
@@ -299,9 +439,10 @@ static void move_enemies(Game *g)
             break;
         }
         case SWEEPER:
-            if (e->x < 12 || e->x > FIELD_W - 12) e->vx = -e->vx;
+            if ((e->x < 12 && e->vx < 0) || (e->x > FIELD_W - 12 && e->vx > 0))
+                e->vx = -e->vx;
             if (ahead && old_y < 64 + k * 18 && e->y >= 64 + k * 18)
-                fan(g, e->x, e->y, g->stage == 2 && k == 1, 0.32f, speed, ORB);
+                fan(g, e->x, e->y, g->stage >= GLACIER_STRAIT && k == 1, 0.32f, speed, ORB);
             break;
         case INTERCEPTOR:
             if (old_y < 70 && e->y >= 70) {
@@ -314,8 +455,26 @@ static void move_enemies(Game *g)
             e->x = e->origin + 51 * sway(t + k * 60, 240);
             if (t < 265 && e->y > 54 + k * 17) e->y = 54 + k * 17;
             if (t >= 265) e->vy = 2.1f;
-            if (ahead && t > 70 && t < 270 && (t + k * 13) % (62 - 6 * g->stage) == 0)
-                fan(g, e->x, e->y + 10, 1 + g->stage / 2, 0.26f, speed, ORB);
+            if (ahead && t > 70 && t < 270 && (t + k * 13) % (62 - 3 * g->stage) == 0)
+                fan(g, e->x, e->y + 10, 1 + g->stage / 3, 0.26f, speed, ORB);
+            break;
+        case PRISM:
+            /* Mirrored outriders hold a line, then break formation together. */
+            e->x = e->origin + k * 94 * sway(t, 264);
+            if (t < 238 && e->y > 68) e->y = 68;
+            if (t >= 238) e->vy = 2.35f;
+            if (ahead && t >= 81 && t <= 212 && (t - 81) % 32 == 0) {
+                for (int j = -2; j <= 2; ++j)
+                    bullet(g, e->x, e->y + 12, j * 0.72f + k * 0.25f, speed, j ? NEEDLE : ORB);
+            }
+            break;
+        case LANCER:
+            /* Commit to the dive at the muzzle flash. No mid-dive tracking. */
+            if (old_y < 86 && e->y >= 86) {
+                if (ahead) fan(g, e->x, e->y + 11, 0, 0, 3.6f, NEEDLE);
+                e->vx = clamp((g->player.x - e->x) / 64, -3.2f, 3.2f);
+                e->vy = 3.4f;
+            }
             break;
         case CARRIER:
             e->x = e->origin + 36 * sway(t, 210);
@@ -332,7 +491,7 @@ static bool armored(const Boss *b) { return b->wing[0] || b->wing[1]; }
 static void start_beam(Game *g)
 {
     g->boss.beam_x = (int)g->player.x;
-    g->boss.beam_timer = BEAM_ACTIVE + 72 - 12 * g->stage;
+    g->boss.beam_timer = BEAM_ACTIVE + 72 - 6 * g->stage;
     sound_play(SND_WARNING);
 }
 
@@ -375,6 +534,46 @@ static void arc(Game *g, float x, float y, int step, float speed)
     }
 }
 
+/* Each fortress has a pattern the pilot can learn during the cannon phase.
+ * Seraph combines all five patterns at the top of the climb. */
+static void salvo(Game *g, int step, float speed)
+{
+    Boss *b = &g->boss;
+    float y = b->y + CORE_DY + 18;
+    int pattern = g->stage == HIGH_ORBIT ? step % HIGH_ORBIT : g->stage;
+    switch (pattern) {
+    case AZURE_BAY:
+        arc(g, b->x, y, step, speed);
+        break;
+    case AMBER_SEA:
+        curtain(g, step, speed);
+        break;
+    case GLACIER_STRAIT:
+        /* Two combs of icicles cross, alternating high and low. */
+        for (int s = -1; s <= 1; s += 2)
+            for (int j = -4; j <= 4; ++j)
+                bullet(g, b->x + s * (157 + 23 * j), y - 4 * j,
+                       -s * (0.92f + (step & 1) * 0.4f), speed, NEEDLE);
+        break;
+    case NEON_DELTA:
+        /* Three staggered pulses from the tentacles, leaving diagonal alleys. */
+        for (int s = -1; s <= 1; s += 2)
+            for (int j = -3; j <= 3; ++j)
+                for (int k = 0; k < 3; ++k)
+                    bullet(g, b->x + s * (148 - k * 6), y - 12 * k,
+                           s * (0.43f * j - 0.32f), speed - k * 0.09f, k ? PELLET : ORB);
+        break;
+    case RIFT_CALDERA: {
+        int gap = (step * 5 + 3) % 15;
+        for (int i = 0; i < 18; ++i) {
+            if (i >= gap && i < gap + 3) continue;
+            bullet(g, 14 + 36 * i, y - 8 * (i % 3), 0, speed + 0.4f * (i % 3), ORB);
+        }
+        break;
+    }
+    }
+}
+
 static void boss_attack(Game *g)
 {
     Boss *b = &g->boss;
@@ -386,36 +585,30 @@ static void boss_attack(Game *g)
     }
     float y = b->y + CORE_DY + 18;
     if (armored(b)) {
-        int cycle = 92 - 12 * g->stage;
+        int cycle = 92 - 5 * g->stage;
         for (int i = 0; i < 2; ++i) {
             if (!b->wing[i]) continue;
             int beat = (t + i * cycle / 2) % cycle;
             float x = wing_x(b, i);
             if (beat == 18)
-                fan(g, x, b->y + WING_DY + 18, 1 + g->stage, 0.24f, 1.9f, ORB);
+                fan(g, x, b->y + WING_DY + 18, 1 + (g->stage + 1) / 2, 0.24f, 1.9f, ORB);
             if (g->stage && (beat == 30 || beat == 40))
                 fan(g, x, b->y + WING_DY + 18, 0, 0, 2.65f, NEEDLE);
         }
-        if (g->stage == 1 && t % 132 == 60) curtain(g, t / 132, 1.55f);
-        if (g->stage != 1 && t % 126 == 75) arc(g, b->x, y, t / 126, 1.52f);
+        if (t % 120 == 54) salvo(g, t / 120, 1.55f);
         return;
     }
 
     bool frenzy = b->hp * 3 <= b->max_hp;
-    int period = 232 - g->stage * 32 - (frenzy ? 32 : 0);
+    int period = 232 - g->stage * 16 - (frenzy ? 32 : 0);
     if (b->beam_timer) {
         if (--b->beam_timer == BEAM_ACTIVE) sound_play(SND_CANNON);
     } else if (t % period == 0) start_beam(g);
-    int cycle = 90 - 10 * g->stage - (frenzy ? 18 : 0);
-    if (t % cycle == 0) {
-        int step = t / cycle;
-        if (g->stage == 1 || (g->stage == 2 && (step & 1)))
-            curtain(g, step, frenzy ? 2.3f : 1.85f);
-        else arc(g, b->x, y, step, frenzy ? 2.1f : 1.8f);
-    }
+    int cycle = 90 - 5 * g->stage - (frenzy ? 14 : 0);
+    if (t % cycle == 0) salvo(g, t / cycle, frenzy ? 2.15f : 1.8f);
     if (t % cycle == cycle / 2)
-        fan(g, b->x, y, 1 + g->stage, 0.21f, frenzy ? 2.65f : 2.25f, ORB);
-    if (g->stage == 2 && t % 42 == 21) {
+        fan(g, b->x, y, 1 + (g->stage + 1) / 2, 0.21f, frenzy ? 2.65f : 2.25f, ORB);
+    if (g->stage == HIGH_ORBIT && t % 42 == 21) {
         int offset = (t / 42) % 2 ? 156 : -156;
         fan(g, b->x + offset, b->y + 22, 1, 0.26f, 2.1f, NEEDLE);
     }
@@ -438,8 +631,8 @@ static void bomb(Game *g)
     b->beam_timer = 0;
     if (armored(b)) {
         for (int i = 0; i < 2; ++i)
-            if (b->wing[i]) hit_boss(g, i, 105);
-    } else hit_boss(g, 2, 170);
+            if (b->wing[i]) hit_boss(g, i, 240);
+    } else hit_boss(g, 2, 460);
 }
 
 static void shoot(Game *g, ShotKind kind, float dx, float vx, float vy, int damage)
@@ -453,26 +646,32 @@ static void fire(Game *g)
 {
     Pilot *p = &g->player;
     if (p->missiles && !p->missile_cooldown) {
-        shoot(g, ROCKET, -12, -2, -4, 10);
-        shoot(g, ROCKET, 12, 2, -4, 10);
-        p->missile_cooldown = 24;
+        for (int s = -1; s <= 1; s += 2) {
+            shoot(g, ROCKET, s * 12, s * 2, -5, 14);
+            if (p->missiles == 2) shoot(g, ROCKET, s * 16, s * 6, -1, 14);
+        }
+        p->missile_cooldown = 20;
+        sound_play(SND_ROCKET);
     }
     if (p->cooldown) return;
     if (p->laser) {
-        shoot(g, LASER, 0, 0, -14, 6 + 2 * p->power);
-        p->cooldown = 4;
+        shoot(g, LASER, 0, 0, -15, 6 + 4 * p->power);
+        if (p->power >= 3)
+            for (int s = -1; s <= 1; s += 2)
+                shoot(g, SIDE_LASER, s * 12, p->focus ? 0 : s * 1.95f, -15, p->power + 1);
+        p->cooldown = 3;
         sound_play(SND_LASER);
     } else {
-        float spread = p->focus ? 0.25f : 1.8f;
+        float spread = p->focus ? 0.09f : 1.72f;
         for (int s = -1; s <= 1; s += 2) {
-            shoot(g, ROUND, s * 4, 0, -11, 3);
-            for (int i = 1; i <= p->power; ++i) {
+            shoot(g, ROUND, s * 4, 0, -12.5f, 4);
+            for (int i = 1; i <= p->power + 1; ++i) {
                 float vx = s * spread * i;
-                /* Curve the fan so its outer rounds keep pace with the centre. */
-                shoot(g, ROUND, s * (6 + 2 * i), vx, -11 + 0.05f * vx * vx, 2);
+                int offset = p->focus ? 5 + i : 6 + 2 * i;
+                shoot(g, ROUND, s * offset, vx, -12.5f + 0.04f * vx * vx, 3);
             }
         }
-        p->cooldown = 5;
+        p->cooldown = 4;
         sound_play(SND_FIRE);
     }
 }
@@ -508,9 +707,6 @@ static void guide(Game *g, Shot *s)
     s->vy += (8 * dy / size - s->vy) * 0.34f;
 }
 
-static const int half_width[] = {9, 12, 21, 16, 11};
-static const int half_height[] = {8, 10, 17, 12, 11};
-
 static bool damage_enemy(Game *g, int i, int damage)
 {
     Enemy *e = &g->enemies[i];
@@ -519,6 +715,31 @@ static bool damage_enemy(Game *g, int i, int damage)
     if (e->hp > 0) return false;
     destroy(g, i);
     return true;
+}
+
+/* The Sun Lance is a continuous column, not a volley. Burn each target once
+ * per pulse, even when the whole formation is stacked on the same lane. */
+static void sun_lance(Game *g)
+{
+    Pilot *p = &g->player;
+    if (p->overdrive % 4) return;
+    int damage = 52;
+    if (g->phase == WAVES) {
+        for (int i = g->enemy_count - 1; i >= 0; --i) {
+            Enemy *e = &g->enemies[i];
+            if (e->y < 0 || e->y > p->y - 8 ||
+                absf(e->x - p->x) > DRIVE_RADIUS + aircraft[e->kind].half_w) continue;
+            burst(g, e->x, e->y, SPARK);
+            damage_enemy(g, i, damage);
+        }
+    } else {
+        Boss *b = &g->boss;
+        if (armored(b)) {
+            for (int i = 0; i < 2; ++i)
+                if (b->wing[i] && absf(wing_x(b, i) - p->x) < DRIVE_RADIUS + 21)
+                    hit_boss(g, i, damage);
+        } else if (absf(b->x - p->x) < DRIVE_RADIUS + 27) hit_boss(g, 2, damage);
+    }
 }
 
 static void rocket_blast(Game *g, const Shot *s)
@@ -537,7 +758,7 @@ typedef enum { MISSED, PIERCED, STOPPED } Impact;
 
 static Impact hit_target(Game *g, const Shot *s)
 {
-    float radius = s->kind == LASER ? 6 : 2;
+    float radius = s->kind == LASER ? 6 : s->kind == SIDE_LASER ? 3 : 2;
     if (g->phase == BATTLE && g->boss.age >= DESCENT) {
         Boss *b = &g->boss;
         for (int i = 0; i < 2; ++i) {
@@ -555,10 +776,10 @@ static Impact hit_target(Game *g, const Shot *s)
     Impact hit = MISSED;
     for (int i = g->enemy_count - 1; i >= 0; --i) {
         const Enemy *e = &g->enemies[i];
-        if (e->y < 0 || absf(s->x - e->x) > half_width[e->kind] + radius ||
-            absf(s->y - e->y) > half_height[e->kind] + radius) continue;
+        if (e->y < 0 || absf(s->x - e->x) > aircraft[e->kind].half_w + radius ||
+            absf(s->y - e->y) > aircraft[e->kind].half_h + radius) continue;
         if (s->kind == ROCKET) return STOPPED;  /* Damage comes from the blast. */
-        if (!damage_enemy(g, i, s->damage) || s->kind != LASER) return STOPPED;
+        if (!damage_enemy(g, i, s->damage) || s->kind == ROUND) return STOPPED;
         hit = PIERCED;
     }
     return hit;
@@ -614,20 +835,23 @@ static void hazards(Game *g)
         b->x += b->vx;
         b->y += b->vy;
         float r = 3.5f + (b->kind == ORB ? 4 : 2);
-        if (distance2(p->x - b->x, p->y - b->y) < r * r) hurt(g);
+        if (p->overdrive && b->y <= p->y - 8 && absf(b->x - p->x) <= DRIVE_RADIUS)
+            burst(g, b->x, b->y, SPARK);
+        else if (distance2(p->x - b->x, p->y - b->y) < r * r) hurt(g);
         else if (b->x > -10 && b->x < FIELD_W + 10 && b->y > -10 && b->y < FIELD_H + 10)
             continue;
         *b = g->bullets[--g->bullet_count];
     }
     for (int i = 0; i < g->enemy_count && !p->invulnerable; ++i) {
         Enemy *e = &g->enemies[i];
-        float dx = (p->x - e->x) / half_width[e->kind];
-        float dy = (p->y - e->y) / half_height[e->kind];
+        float dx = (p->x - e->x) / aircraft[e->kind].half_w;
+        float dy = (p->y - e->y) / aircraft[e->kind].half_h;
         if (distance2(dx, dy) < 1) hurt(g);
     }
     Boss *b = &g->boss;
-    if (b->beam_timer > 0 && b->beam_timer <= BEAM_ACTIVE &&
-        absf(p->x - b->beam_x) < BEAM_W / 2 + 3.5f && p->y >= b->y + CORE_DY + 24) hurt(g);
+    if (b->beam_timer > 0 && b->beam_timer <= BEAM_ACTIVE && p->y >= b->y + CORE_DY + 24)
+        for (int i = 0; i < beam_count(g->stage); ++i)
+            if (absf(p->x - beam_lane_x(b, i)) < BEAM_W / 2 + 3.5f) hurt(g);
 }
 
 static void approach(Game *g)
@@ -683,7 +907,7 @@ static void phase_clock(Game *g)
         if (g->age == WARNING_TIME) {
             g->phase = BATTLE;
             g->age = 0;
-            int hp = 500 + 160 * g->stage, pod = 210 + 50 * g->stage;
+            int hp = 1180 + 290 * g->stage, pod = 470 + 118 * g->stage;
             g->boss = (Boss){.hp = hp, .max_hp = hp, .wing = {pod, pod}, .wing_max = pod};
         }
         break;
@@ -721,7 +945,7 @@ void game_tick(Game *g, Controls input)
     if (g->phase == BATTLE) {
         Boss *b = &g->boss;
         b->age = g->age;
-        b->x = FIELD_W / 2 + 12 * sway(b->age, 300 - g->stage * 48);
+        b->x = FIELD_W / 2 + 12 * sway(b->age, 300 - g->stage * 20);
         b->y = b->age < DESCENT ? -80 + 156.0f * b->age / DESCENT : 76;
         for (int i = 0; i < 3; ++i) if (b->flash[i]) --b->flash[i];
         /* Sweep the pilot down with the hull; no damage or trapping on entry. */
@@ -740,7 +964,16 @@ void game_tick(Game *g, Controls input)
         launch_wave(g);
         move_enemies(g);
     }
-    if (input.bomb && (g->phase == WAVES || (g->phase == BATTLE && g->age >= DESCENT))) bomb(g);
+    if (in_combat(g)) {
+        if (input.overdrive && p->charge == DRIVE_FULL) {
+            p->charge = 0;
+            p->overdrive = DRIVE_TICKS;
+            burst(g, p->x, p->y - 12, SHOCK_RING);
+            sound_play(SND_OVERDRIVE);
+        }
+        if (input.bomb) bomb(g);
+        if (p->overdrive) sun_lance(g);
+    }
     if (g->phase == BATTLE) boss_attack(g);
     if (input.fire) fire(g);
     move_shots(g);

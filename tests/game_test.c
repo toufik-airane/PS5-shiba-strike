@@ -104,16 +104,75 @@ static void test_rocket(void)
     g.enemies[g.enemy_count++] = (Enemy){.x = 100, .y = 25, .kind = DART, .hp = 18};
     g.enemies[g.enemy_count++] = (Enemy){.x = 137, .y = 25, .kind = DART, .hp = 3};
     g.enemies[g.enemy_count++] = (Enemy){.x = 63, .y = 25, .kind = DART, .hp = 3};
-    g.enemies[g.enemy_count++] = (Enemy){.x = 160, .y = 25, .kind = DART, .hp = 3};
+    g.enemies[g.enemy_count++] = (Enemy){.x = 100 + ROCKET_RADIUS, .y = 25, .kind = DART, .hp = 3};
+    g.enemies[g.enemy_count++] = (Enemy){.x = 101 + ROCKET_RADIUS, .y = 25, .kind = DART, .hp = 3};
     g.enemies[g.enemy_count++] = (Enemy){.x = 100, .y = -5, .kind = DART, .hp = 3};
     g.shots[g.shot_count++] = (Shot){.x = 100, .y = 25, .kind = ROCKET, .damage = 10};
     game_tick(&g, idle);
-    assert(g.kills == 2 && g.enemy_count == 3 && !g.shot_count);
+    assert(g.kills == 3 && g.enemy_count == 3 && !g.shot_count);
     for (int i = 0; i < g.enemy_count; ++i) {
         const Enemy *e = &g.enemies[i];
-        if (e->y < 0 || e->x == 160) assert(e->hp == 3);
+        if (e->y < 0 || e->x == 101 + ROCKET_RADIUS) assert(e->hp == 3);
         else assert(e->x == 100 && e->hp == 8);
     }
+}
+
+static void test_upgrades(void)
+{
+    Game g;
+    flight(&g);
+    pickup(&g, BEAM);
+    pickup(&g, POWER);
+    /* Off-axis targets need the new side lances. Focus keeps them parallel. */
+    for (int s = -1; s <= 1; s += 2)
+        g.enemies[g.enemy_count++] = (Enemy){.x = g.player.x + 20 * s, .y = 154,
+                                            .kind = DART, .hp = 3};
+    game_tick(&g, (Controls){.fire = true, .focus = true});
+    for (int i = 0; i < 12; ++i) game_tick(&g, idle);
+    assert(g.kills == 2);
+    pickup(&g, MISSILES);
+    pickup(&g, MISSILES);
+    int charge = g.player.charge;
+    pickup(&g, MISSILES);
+    assert(g.player.charge > charge);
+    game_tick(&g, (Controls){.fire = true});
+    int rockets = 0;
+    for (int i = 0; i < g.shot_count; ++i) rockets += g.shots[i].kind == ROCKET;
+    assert(rockets == 4);
+}
+
+static void test_drive(void)
+{
+    Game g;
+    flight(&g);
+    Pilot *p = &g.player;
+    const Controls activate = {.overdrive = true};
+    p->charge = DRIVE_FULL - 1;
+    game_tick(&g, activate);
+    assert(!p->overdrive && p->charge == DRIVE_FULL - 1);
+    pickup(&g, MEDAL);
+    assert(p->charge == DRIVE_FULL);
+    /* A single column sweeps stacked ships and bullets, not the next lane. */
+    for (int i = 0; i < 3; ++i)
+        g.enemies[g.enemy_count++] = (Enemy){.x = p->x + (i == 2 ? 60 : 0),
+                                            .y = 80 + i * 42, .hp = 3, .kind = DART};
+    for (int i = 0; i < 2; ++i)
+        g.bullets[g.bullet_count++] = (Bullet){.x = p->x + DRIVE_RADIUS + i, .y = 232};
+    game_tick(&g, activate);
+    assert(g.kills == 2 && g.enemy_count == 1 && g.enemies[0].x == p->x + 60);
+    assert(g.bullet_count == 1 && g.bullets[0].x == p->x + DRIVE_RADIUS + 1);
+    assert(p->overdrive == DRIVE_TICKS && !p->charge);
+    g.age = wave_duration(g.stage) - 1;
+    game_tick(&g, idle);
+    int remaining = p->overdrive;
+    advance_to(&g, BATTLE, 180);
+    for (int i = 0; i < DESCENT; ++i) game_tick(&g, idle);
+    assert(p->overdrive == remaining && g.boss.hp == g.boss.max_hp);
+    p->x = g.boss.x - WING_DX;
+    for (int i = 0; i < 12; ++i) game_tick(&g, idle);
+    assert(g.boss.wing[0] < g.boss.wing_max && g.boss.wing[1] == g.boss.wing_max);
+    for (int i = 12; i < remaining; ++i) game_tick(&g, idle);
+    assert(!p->overdrive && g.boss.hp == g.boss.max_hp);
 }
 
 static void test_full_width(void)
@@ -199,7 +258,7 @@ static void encounter(Game *g)
     game_start(g, 852);
     g->phase = WARNING;
     advance_to(g, BATTLE, 180);
-    for (int i = 0; i < 96; ++i) game_tick(g, idle);
+    for (int i = 0; i < DESCENT; ++i) game_tick(g, idle);
 }
 
 static void test_interlock(void)
@@ -245,6 +304,30 @@ static void test_beam(void)
     assert(g.player.hull == MAX_HULL - 1);
 }
 
+static void test_split_beams(void)
+{
+    /* At either edge the outer lanes fold back onto the field. The double
+     * beam must leave the third lane safe, even during Overdrive. */
+    for (int side = 0; side < 2; ++side) {
+        for (int lane = 1; lane <= 2; ++lane) {
+            for (int triple = 0; triple <= 1; ++triple) {
+                Game g;
+                encounter(&g);
+                g.stage = triple ? HIGH_ORBIT : NEON_DELTA;
+                g.boss.wing[0] = g.boss.wing[1] = 0;
+                g.boss.beam_x = side ? FIELD_W - 15 : 14;
+                g.boss.beam_timer = BEAM_ACTIVE + 2;
+                g.player.x = g.boss.beam_x + (side ? -148 : 148) * lane;
+                g.player.charge = DRIVE_FULL;
+                game_tick(&g, (Controls){.overdrive = true});
+                assert(g.player.hull == MAX_HULL);
+                game_tick(&g, idle);
+                assert(g.player.hull == MAX_HULL - (triple || lane == 1));
+            }
+        }
+    }
+}
+
 static void test_campaign(void)
 {
     Game g;
@@ -256,7 +339,7 @@ static void test_campaign(void)
         g.player.invulnerable = 12000;
         advance_to(&g, WAVES, 120);
         int refills = 0;
-        for (int t = 0; t < 3600 && g.phase == WAVES; ++t) {
+        for (int t = 0; t < wave_duration(stage) && g.phase == WAVES; ++t) {
             for (int i = 0; i < g.item_count; ++i)
                 if (g.items[i].kind == BOMB && g.items[i].age == 1) ++refills;
             game_tick(&g, idle);
@@ -288,11 +371,14 @@ int main(void)
     test_spread();
     test_laser();
     test_rocket();
+    test_upgrades();
+    test_drive();
     test_full_width();
     test_damage();
     test_bomb();
     test_interlock();
     test_beam();
+    test_split_beams();
     test_campaign();
     puts("game tests passed");
     return 0;
