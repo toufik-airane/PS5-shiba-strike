@@ -4,6 +4,11 @@
 
 <p align="center">
   <strong>PS5 homebrew &nbsp;·&nbsp; Vertical shoot ’em up &nbsp;·&nbsp; 1 player &nbsp;·&nbsp; 1080p</strong><br>
+  <strong><a href="https://github.com/toufik-airane/PS5-shiba-strike/releases/latest/download/ShibaStrike-PS5.zip">Download for PS5 (ZIP)</a></strong> &nbsp;·&nbsp;
+  <a href="https://github.com/toufik-airane/PS5-shiba-strike/releases/latest">Installation instructions &amp; release notes</a>
+</p>
+
+<p align="center">
   <a href="#screenshots">Screenshots</a> &nbsp; / &nbsp;
   <a href="#controls">Controls</a> &nbsp; / &nbsp;
   <a href="#build-for-ps5">Build for PS5</a> &nbsp; / &nbsp;
