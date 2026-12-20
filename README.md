@@ -18,7 +18,7 @@
 In **Shiba Strike**, you fly as **Viku**, Squadron 07’s flight lead, inspired by a real Shiba Inu. **Lyra** scouts ahead and warns you when a fortress is closing in. **Luna** navigates and guides you to the next zone.
 
 <p align="center">
-  <img src="docs/squadron.png" alt="Squadron 07: Viku in a red scarf, Lyra with flight goggles and Luna with a crescent-moon bow" width="804">
+  <img src="docs/squadron.png" alt="Squadron 07: Viku in a red scarf, Lyra with flight goggles and Luna with a star compass" width="804">
 </p>
 
 Fight through **six zones**. Chase fighters across Azure Bay and the Amber Sea, weave through ice floes in Glacier Strait, then cross the night canals of Neon Delta and the lava rivers of Rift Caldera on your way to High Orbit.

@@ -6,7 +6,7 @@ KIT ?= ../ps5-homebrew-starter/kit
 
 GAME_SOURCES = game.c app.c scene.c art.c fleet.c terrain.c sound.c
 GAME_HEADERS = game.h app.h art.h sound.h
-ART = assets/pilot.png assets/expressions.png assets/crew.png assets/falcon.png assets/logo.png assets/sky.png
+ART = assets/pilot.png assets/crew.png assets/falcon.png assets/logo.png assets/sky.png
 
 .PHONY: desktop test ps5
 

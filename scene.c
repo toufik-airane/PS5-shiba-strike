@@ -108,15 +108,6 @@ static void poster(unsigned t)
             canvas[y][x] = y < 250 ? c : tint(c, canvas[y][x], (y - 250) * 5);
         }
     }
-    /* Alternate a wink and a quick blink, behind the passing fighter. */
-    unsigned beat = t % 240;
-    bool wink = (t / 240) % 2 == 0;
-    if (beat >= 120 && beat < (wink ? 150u : 127u)) {
-        int w = expressions.w / 2;
-        stamp_region(&expressions, PILOT_X + 24, 94 - CROP_TOP,
-                     wink ? w : 0, 0, w, expressions.h);
-        if (wink) sparkle(PILOT_X + 17, 103, 8 - magnitude((int)beat - 135) / 2, GOLD);
-    }
     int drift = wave(t / 3) / 6;
     int fx = 201 + drift, fy = 166 + wave(t / 2) / 7;
     for (int i = 0; i < 15; ++i) {
